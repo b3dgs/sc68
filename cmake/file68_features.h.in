@@ -1,0 +1,16 @@
+/*
+ * Features of file68, written by CMake in place of the file68_features.h of the autotools build.
+ */
+#ifndef FILE68_FEATURES_H
+#define FILE68_FEATURES_H
+
+#define FILE68_UNICE68 "2.0.0.@SC68_REVISION@"
+#cmakedefine FILE68_Z "@FILE68_Z@"
+
+enum {
+  FILE68_SPR_MIN = 6250,
+  FILE68_SPR_DEF = 48000,
+  FILE68_SPR_MAX = 125166
+};
+
+#endif

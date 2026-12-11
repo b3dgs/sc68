@@ -1,0 +1,359 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.b3dgs</groupId>
+    <artifactId>sc68</artifactId>
+    <version>3.0.0-SNAPSHOT</version>
+    <packaging>jar</packaging>
+
+    <name>sc68 decoder</name>
+    <description>Decoder of Atari ST and Amiga music (SC68, SNDH) to PCM, built from sc68 by Benjamin Gerard, with its
+        Java binding and native libraries for Linux, macOS, Windows and Android.</description>
+    <url>https://github.com/b3dgs/sc68</url>
+
+    <licenses>
+        <license>
+            <name>GPL-3.0-or-later</name>
+            <url>https://www.gnu.org/licenses/gpl-3.0.html</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <developers>
+        <developer>
+            <id>b3dgs</id>
+            <name>Pierre-Alexandre</name>
+            <organization>Byron 3D Games Studio</organization>
+            <organizationUrl>https://www.b3dgs.com</organizationUrl>
+        </developer>
+    </developers>
+
+    <scm>
+        <connection>scm:git:https://github.com/b3dgs/sc68.git</connection>
+        <developerConnection>scm:git:https://github.com/b3dgs/sc68.git</developerConnection>
+        <url>https://github.com/b3dgs/sc68</url>
+    </scm>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.release>11</maven.compiler.release>
+        <maven.compiler.testRelease>17</maven.compiler.testRelease>
+        <junit.version>6.1.3</junit.version>
+        <!-- Library loaded by the tests: the one of the CMake build (README.md, "Build"). -->
+        <sc68.library>${project.basedir}/build/libsc68.so</sc68.library>
+        <!-- Folder of the natives of every platform, filled by CI (profile natives). -->
+        <natives.dir>${project.basedir}/natives</natives.dir>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+            </resource>
+        </resources>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>3.16.0</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>3.6.1</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-jar-plugin</artifactId>
+                    <version>3.5.1</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-resources-plugin</artifactId>
+                    <version>3.5.0</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-source-plugin</artifactId>
+                    <version>3.4.0</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-javadoc-plugin</artifactId>
+                    <version>3.12.0</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-antrun-plugin</artifactId>
+                    <version>3.2.0</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>build-helper-maven-plugin</artifactId>
+                    <version>3.6.1</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-gpg-plugin</artifactId>
+                    <version>3.2.8</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.sonatype.central</groupId>
+                    <artifactId>central-publishing-maven-plugin</artifactId>
+                    <version>0.12.0</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-install-plugin</artifactId>
+                    <version>3.1.4</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-deploy-plugin</artifactId>
+                    <version>3.1.4</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <compilerArgs>
+                        <arg>-Xlint:all</arg>
+                        <arg>-Werror</arg>
+                    </compilerArgs>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <com.b3dgs.sc68.library>${sc68.library}</com.b3dgs.sc68.library>
+                    </systemPropertyVariables>
+                    <argLine>--enable-native-access=ALL-UNNAMED</argLine>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifestEntries>
+                            <Automatic-Module-Name>com.b3dgs.sc68</Automatic-Module-Name>
+                            <Implementation-Version>${project.version}</Implementation-Version>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <profile>
+            <id>macos</id>
+            <activation>
+                <os>
+                    <family>mac</family>
+                </os>
+            </activation>
+            <properties>
+                <sc68.library>${project.basedir}/build/libsc68.dylib</sc68.library>
+            </properties>
+        </profile>
+        <profile>
+            <id>windows</id>
+            <activation>
+                <os>
+                    <family>windows</family>
+                </os>
+            </activation>
+            <properties>
+                <sc68.library>${project.basedir}/build/sc68.dll</sc68.library>
+            </properties>
+        </profile>
+
+        <!--
+            Packages the natives of every platform from natives.dir (laid out as README.md, "Release", tells):
+            one JAR per desktop platform, the Android AAR, and the archive of the native sources (GPL).
+        -->
+        <profile>
+            <id>natives</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-antrun-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>package-natives</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>run</goal>
+                                </goals>
+                                <configuration>
+                                    <target>
+                                        <property name="out" value="${project.build.directory}"/>
+                                        <property name="base" value="${project.build.finalName}"/>
+                                        <property name="res" value="com/b3dgs/sc68/natives"/>
+                                        <jar destfile="${out}/${base}-natives-linux.jar">
+                                            <zipfileset dir="${natives.dir}/linux-x64" prefix="${res}/linux-x64"/>
+                                        </jar>
+                                        <jar destfile="${out}/${base}-natives-linux-arm64.jar">
+                                            <zipfileset dir="${natives.dir}/linux-arm64" prefix="${res}/linux-arm64"/>
+                                        </jar>
+                                        <jar destfile="${out}/${base}-natives-macos.jar">
+                                            <zipfileset dir="${natives.dir}/macos" prefix="${res}/macos"/>
+                                        </jar>
+                                        <jar destfile="${out}/${base}-natives-windows.jar">
+                                            <zipfileset dir="${natives.dir}/windows-x64" prefix="${res}/windows-x64"/>
+                                        </jar>
+                                        <zip destfile="${out}/${base}-android.aar">
+                                            <zipfileset file="${out}/${base}.jar" fullpath="classes.jar"/>
+                                            <zipfileset file="${project.basedir}/android/AndroidManifest.xml"
+                                                        fullpath="AndroidManifest.xml"/>
+                                            <zipfileset file="${project.basedir}/android/R.txt" fullpath="R.txt"/>
+                                            <zipfileset file="${project.basedir}/android/proguard.txt"
+                                                        fullpath="proguard.txt"/>
+                                            <zipfileset dir="${natives.dir}/android" prefix="jni"/>
+                                        </zip>
+                                        <zip destfile="${out}/${base}-native-sources.zip">
+                                            <zipfileset dir="${project.basedir}" includes="CMakeLists.txt,VERSION,LICENSE,README.md"/>
+                                            <zipfileset dir="${project.basedir}/cmake" prefix="cmake"/>
+                                            <zipfileset dir="${project.basedir}/native" prefix="native"/>
+                                            <zipfileset dir="${project.basedir}/scripts" prefix="scripts"/>
+                                            <zipfileset dir="${project.basedir}/third_party" prefix="third_party"/>
+                                        </zip>
+                                    </target>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>build-helper-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>attach-natives</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>attach-artifact</goal>
+                                </goals>
+                                <configuration>
+                                    <artifacts>
+                                        <artifact>
+                                            <file>${project.build.directory}/${project.build.finalName}-natives-linux.jar</file>
+                                            <classifier>natives-linux</classifier>
+                                            <type>jar</type>
+                                        </artifact>
+                                        <artifact>
+                                            <file>${project.build.directory}/${project.build.finalName}-natives-linux-arm64.jar</file>
+                                            <classifier>natives-linux-arm64</classifier>
+                                            <type>jar</type>
+                                        </artifact>
+                                        <artifact>
+                                            <file>${project.build.directory}/${project.build.finalName}-natives-macos.jar</file>
+                                            <classifier>natives-macos</classifier>
+                                            <type>jar</type>
+                                        </artifact>
+                                        <artifact>
+                                            <file>${project.build.directory}/${project.build.finalName}-natives-windows.jar</file>
+                                            <classifier>natives-windows</classifier>
+                                            <type>jar</type>
+                                        </artifact>
+                                        <artifact>
+                                            <file>${project.build.directory}/${project.build.finalName}-android.aar</file>
+                                            <classifier>android</classifier>
+                                            <type>aar</type>
+                                        </artifact>
+                                        <artifact>
+                                            <file>${project.build.directory}/${project.build.finalName}-native-sources.zip</file>
+                                            <classifier>native-sources</classifier>
+                                            <type>zip</type>
+                                        </artifact>
+                                    </artifacts>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!-- Sources, Javadoc, signature and publishing to Maven Central (README.md, "Release"). -->
+        <profile>
+            <id>release</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-source-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>attach-sources</id>
+                                <goals>
+                                    <goal>jar-no-fork</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>attach-javadocs</id>
+                                <goals>
+                                    <goal>jar</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>sign</goal>
+                                </goals>
+                                <configuration>
+                                    <gpgArguments>
+                                        <arg>--pinentry-mode</arg>
+                                        <arg>loopback</arg>
+                                    </gpgArguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <autoPublish>true</autoPublish>
+                            <waitUntil>published</waitUntil>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+</project>

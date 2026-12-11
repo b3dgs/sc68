@@ -1,528 +1,159 @@
+# Builds and tests the native library on every platform, packages the JARs and the Android AAR, and
+# publishes them to Maven Central: a snapshot on every push to master, a release on a tag vX.Y.Z.
+# README.md, "Release", lists the secrets the publishing steps need.
+
 name: Build
 
 on:
   push:
     branches: [ master ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  linux-windows-android:
-    runs-on: ubuntu-latest
-
+  linux:
+    strategy:
+      matrix:
+        include:
+          - platform: linux-x64
+            runner: ubuntu-24.04
+            image: quay.io/pypa/manylinux_2_28_x86_64
+          - platform: linux-arm64
+            runner: ubuntu-24.04-arm
+            image: quay.io/pypa/manylinux_2_28_aarch64
+    runs-on: ${{ matrix.runner }}
     steps:
-    - name: Dependencies
-      run: |
-        sudo apt-get update
-        sudo apt-get install build-essential alsa-tools libasound2-dev alsa-utils alsa-oss pavucontrol autoconf automake libtool pkg-config libao-dev libao-common android-tools-adb android-tools-fastboot subversion mingw-w64 gawk mawk libpulse-dev libcurl4 pulseaudio pulseaudio-utils cmake gcc-multilib g++-multilib musl musl-dev musl-tools libsdl2-mixer-2.0-0 libsdl2-mixer-dev
-
-    - name: Checkout
-      uses: actions/checkout@v3.5.0
-      with:
-        fetch-depth: 0
-
-    - name: Android NDK
-      uses: nttld/setup-ndk@v1.2.0
-      id: setup-ndk
-      with:
-        ndk-version: r25c
-        add-to-path: true
-        local-cache: true
-
-    - name: libs
-      run: |
-        mkdir output
-        mkdir libs
-        mkdir libs/_compiled
-        mkdir libs/sc68-svn
-        mkdir libs/sc68-svn/_build
-        mkdir libs/portaudio
-        cd libs/portaudio
-        mkdir _build
-        git clone https://github.com/croissanne/portaudio_opensles.git
-        cd ..
-        git clone https://github.com/wheybags/glibc_version_header.git
-        git clone https://github.com/madler/zlib.git
-        cd sc68-svn
-        svn export http://svn.code.sf.net/p/sc68/code/ sc68
-        cd sc68
-        ./tools/svn-bootstrap.sh
-
-    - name: linux-x86-64
-      run: |
-        DIST=x86_64-pc-linux-gnu
-        DST_NAME=sc68
-        DST_GCC=gcc
-        DST_LIBS_DIR=$(pwd)/libs
-        DST_INCLUDES="-I$DST_LIBS_DIR/portaudio/portaudio_opensles/include -I$DST_LIBS_DIR/sc68-svn/sc68/file68 -I$DST_LIBS_DIR/sc68-svn/sc68/libsc68"
-        DST_LIBS="-lsc68 -lfile68 -lunice68"
-        mkdir libs/_compiled/$DIST
-        cd libs/sc68-svn/_build
-        mkdir $DIST
-        cd $DIST
-        mkdir as68
-        cd as68
-        ../../../sc68/as68/configure --host=$DIST --without-ao --enable-static --disable-shared CFLAGS="-fPIC -include $DST_LIBS_DIR/glibc_version_header/version_headers/x64/force_link_glibc_2.6.h"
-        make
-        make install
-        cd ..
-        ../../sc68/configure --host=$DIST --without-ao --enable-static --disable-shared CFLAGS="-fPIC -include $DST_LIBS_DIR/glibc_version_header/version_headers/x64/force_link_glibc_2.6.h"
-        make
-        cp libsc68/.libs/libsc68.a ../../../_compiled/$DIST/
-        cp file68/.libs/libfile68.a ../../../_compiled/$DIST/
-        cp unice68/.libs/libunice68.a ../../../_compiled/$DIST/
-        cd ../../..
-        mkdir portaudio/_build/$DIST
-        cd portaudio/_build/$DIST
-        ../../portaudio_opensles/configure --host=$DIST --enable-static --with-alsa --without-jack --without-oss --disable-shared CFLAGS="-fPIC -include $DST_LIBS_DIR/glibc_version_header/version_headers/x64/force_link_glibc_2.6.h"
-        make
-        cp lib/.libs/libportaudio.a ../../../_compiled/$DIST/
-        cd ../../../..
-        mkdir bin
-        mkdir bin/$DIST
-        cd bin/$DIST
-        $DST_GCC -std=c99 $DST_INCLUDES -Os -c -fPIC -include $DST_LIBS_DIR/glibc_version_header/version_headers/x64/force_link_glibc_2.6.h ../../$DST_NAME"_player.c"
-        $DST_GCC -s -L$DST_LIBS_DIR/_compiled/$DIST -shared -o lib$DST_NAME.so $DST_NAME"_player.o" -static-libgcc -static-libstdc++ -Wl,-Bstatic $DST_LIBS -lportaudio -lrt -Wl,-Bdynamic -pthread -lm -lz -lasound
-        cd ../..
-        mkdir output/linux-x86-64
-        cp bin/$DIST/libsc68.so output/linux-x86-64/
-
-    - name: arm64-v8a
-      run: |
-        DIST=aarch64-linux-androideabi22
-        DST_NAME=sc68
-        DST_GCC=aarch64-linux-android22-clang
-        DST_LIBS_DIR=$(pwd)/libs
-        DST_INCLUDES="-I$DST_LIBS_DIR/portaudio/portaudio_opensles/include -I$DST_LIBS_DIR/sc68-svn/sc68/file68 -I$DST_LIBS_DIR/sc68-svn/sc68/libsc68"
-        DST_LIBS="-lsc68 -lfile68 -lunice68"
-        TOOLCHAIN=${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin
-        export PATH=$PATH:$TOOLCHAIN
-        touch ${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/22/libpthread.a
-        mkdir libs/_compiled/$DIST
-        cd libs/sc68-svn/_build
-        mkdir $DIST
-        cd $DIST
-        mkdir as68
-        cd as68
-        ../../../sc68/as68/configure --host=$DIST --enable-static --disable-shared CC=aarch64-linux-android22-clang CFLAGS=-fPIC
-        make
-        make install
-        cd ..
-        ../../sc68/configure --host=$DIST --without-ao --enable-static --disable-shared CC=aarch64-linux-android22-clang CFLAGS=-fPIC
-        make
-        cp libsc68/.libs/libsc68.a ../../../_compiled/$DIST/
-        cp file68/.libs/libfile68.a ../../../_compiled/$DIST/
-        cp unice68/.libs/libunice68.a ../../../_compiled/$DIST/
-        cd ../../..
-        mkdir portaudio/_build/$DIST
-        cd portaudio/_build/$DIST
-        ../../portaudio_opensles/configure --host=$DIST --enable-static --disable-shared CFLAGS=-fPIC CC=aarch64-linux-android22-clang LDFLAGS='-pthread'
-        make
-        cp lib/.libs/libportaudio.a ../../../_compiled/$DIST/
-        cd ../../../../bin
-        mkdir $DIST
-        cd $DIST
-        $DST_GCC -std=c99 -I${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include $DST_INCLUDES -O3 -c -fPIC ../../$DST_NAME"_player.c"
-        $DST_GCC -s -L$DST_LIBS_DIR/_compiled/$DIST -shared -o lib$DST_NAME.so $DST_NAME"_player.o" -Wl,-Bstatic $DST_LIBS -lportaudio -Wl,-Bdynamic -lm -lz -lOpenSLES
-        cd ../..
-        mkdir output/arm64-v8a
-        cp bin/$DIST/libsc68.so output/arm64-v8a/
-      env:
-        ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
-
-    - name: armeabi-v7a
-      run: |
-        DIST=armv7a-linux-androideabi22
-        DST_NAME=sc68
-        DST_GCC=armv7a-linux-androideabi22-clang
-        DST_LIBS_DIR=$(pwd)/libs
-        DST_INCLUDES="-I$DST_LIBS_DIR/portaudio/portaudio_opensles/include -I$DST_LIBS_DIR/sc68-svn/sc68/file68 -I$DST_LIBS_DIR/sc68-svn/sc68/libsc68"
-        DST_LIBS="-lsc68 -lfile68 -lunice68"
-        export TOOLCHAIN=${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin
-        export PATH=$PATH:$TOOLCHAIN
-        touch ${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/arm-linux-androideabi/22/libpthread.a
-        mkdir libs/_compiled/$DIST
-        cd libs/sc68-svn/_build
-        mkdir $DIST
-        cd $DIST
-        mkdir as68
-        cd as68
-        ../../../sc68/as68/configure --host=$DIST --enable-static --disable-shared CC=$DIST-clang CFLAGS=-fPIC
-        make
-        make install
-        cd ..
-        ../../sc68/configure --host=$DIST --without-ao --enable-static --disable-shared CC=$DIST-clang CFLAGS=-fPIC
-        make
-        cp libsc68/.libs/libsc68.a ../../../_compiled/$DIST/
-        cp file68/.libs/libfile68.a ../../../_compiled/$DIST/
-        cp unice68/.libs/libunice68.a ../../../_compiled/$DIST/
-        cd ../../..
-        mkdir portaudio/_build/$DIST
-        cd portaudio/_build/$DIST
-        ../../portaudio_opensles/configure --host=$DIST --enable-static --disable-shared CC=$DIST-clang CFLAGS=-fPIC LDFLAGS='-pthread'
-        make
-        cp lib/.libs/libportaudio.a ../../../_compiled/$DIST/
-        cd ../../../../bin
-        mkdir $DIST
-        cd $DIST
-        $DST_GCC -std=c99 -I${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include $DST_INCLUDES -O3 -c -fPIC ../../$DST_NAME"_player.c"
-        $DST_GCC -s -L$DST_LIBS_DIR/_compiled/$DIST -shared -o lib$DST_NAME.so $DST_NAME"_player.o" -Wl,-Bstatic $DST_LIBS -lportaudio -Wl,-Bdynamic -lm -lz -lOpenSLES
-        cd ../..
-        mkdir output/armeabi-v7a
-        cp bin/$DIST/libsc68.so output/armeabi-v7a/
-      env:
-        ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
-
-    - name: win32-x86-64
-      run: |
-        DIST=x86_64-w64-mingw32
-        DST_NAME=sc68
-        DST_GCC=x86_64-w64-mingw32-gcc
-        DST_LIBS_DIR=$(pwd)/libs
-        DST_INCLUDES="-I$DST_LIBS_DIR/portaudio/portaudio_opensles/include -I$DST_LIBS_DIR/sc68-svn/sc68/file68 -I$DST_LIBS_DIR/sc68-svn/sc68/libsc68"
-        DST_LIBS="-lsc68 -lfile68 -lunice68"
-        mkdir libs/_compiled/$DIST
-        mkdir libs/zlib/build
-        cd libs/zlib/build
-        mkdir $DIST
-        cd $DIST
-        ../../configure --prefix=$DIST --static
-        make
-        cd ../../../sc68-svn/_build
-        mkdir $DIST
-        cd $DIST
-        mkdir as68
-        cd as68
-        ../../../sc68/as68/configure --host=$DIST --without-ao --enable-static --disable-shared CFLAGS=-fPIC
-        make
-        cd ..
-        ../../sc68/configure --host=$DIST --without-ao --enable-static --disable-shared CFLAGS=-fPIC LDFLAGS="-L/home/runner/work/sc68/sc68/libs/zlib/build/$DIST/"
-        make
-        cp libsc68/.libs/libsc68.a ../../../_compiled/$DIST/
-        cp file68/.libs/libfile68.a ../../../_compiled/$DIST/
-        cp unice68/.libs/libunice68.a ../../../_compiled/$DIST/
-        cd ../../..
-        mkdir portaudio/_build/$DIST
-        cd portaudio/_build/$DIST
-        ../../portaudio_opensles/configure --host=$DIST --enable-static --disable-shared CFLAGS=-fPIC --disable-external-libs
-        make
-        cp lib/.libs/libportaudio.a ../../../_compiled/$DIST/
-        cd ../../../../bin
-        mkdir $DIST
-        cd $DIST
-        $DST_GCC -std=c99 -D_WIN64 $DST_INCLUDES -O3 -c -fPIC ../../$DST_NAME"_player.c"
-        $DST_GCC -s -L$DST_LIBS_DIR/_compiled/$DIST -shared -o $DST_NAME.dll $DST_NAME"_player.o" -Wl,-Bstatic $DST_LIBS -lportaudio -Wl,-Bdynamic -lm -lwinmm
-        cd ../..
-        mkdir output/win32-x86-64
-        cp bin/$DIST/sc68.dll output/win32-x86-64/
-
-    - name: win32-x86-32
-      run: |
-        DIST=i686-w64-mingw32
-        DST_NAME=sc68
-        DST_GCC=i686-w64-mingw32-gcc
-        DST_LIBS_DIR=$(pwd)/libs
-        DST_INCLUDES="-I$DST_LIBS_DIR/portaudio/portaudio_opensles/include -I$DST_LIBS_DIR/sc68-svn/sc68/file68 -I$DST_LIBS_DIR/sc68-svn/sc68/libsc68"
-        DST_LIBS="-lsc68 -lfile68 -lunice68"
-        mkdir libs/_compiled/$DIST
-        cd libs/zlib/build
-        mkdir $DIST
-        cd $DIST
-        ../../configure --prefix=$DIST --static
-        make
-        cd ../../../sc68-svn/_build
-        mkdir $DIST
-        cd $DIST
-        mkdir as68
-        cd as68
-        ../../../sc68/as68/configure --host=$DIST --without-ao --enable-static --disable-shared CFLAGS=-fPIC
-        make
-        cd ..
-        ../../sc68/configure --host=$DIST --without-ao --enable-static --disable-shared CFLAGS=-fPIC LDFLAGS="-L/home/runner/work/sc68/sc68/libs/zlib/build/$DIST/"
-        make
-        cp libsc68/.libs/libsc68.a ../../../_compiled/$DIST/
-        cp file68/.libs/libfile68.a ../../../_compiled/$DIST/
-        cp unice68/.libs/libunice68.a ../../../_compiled/$DIST/
-        cd ../../..
-        mkdir portaudio/_build/$DIST
-        cd portaudio/_build/$DIST
-        ../../portaudio_opensles/configure --host=$DIST --enable-static --disable-shared CFLAGS=-fPIC --disable-external-libs
-        make
-        cp lib/.libs/libportaudio.a ../../../_compiled/$DIST/
-        cd ../../../../bin
-        mkdir $DIST
-        cd $DIST
-        $DST_GCC -std=c99 -D_WIN32 $DST_INCLUDES -O3 -c -fPIC ../../$DST_NAME"_player.c"
-        $DST_GCC -s -L$DST_LIBS_DIR/_compiled/$DIST -shared -o $DST_NAME.dll $DST_NAME"_player.o" -Wl,-Bstatic $DST_LIBS -lportaudio -Wl,-Bdynamic -lm -lwinmm
-        cd ../..
-        mkdir output/win32-x86
-        cp bin/$DIST/sc68.dll output/win32-x86/
-
-    - name: Deploy
-      uses: dennisameling/ftp-upload-action@v1.0.10
-      with:
-        server: ftp.b3dgs.com
-        username: ${{ secrets.FTP_USER }}
-        password: ${{ secrets.FTP_PASS }}
-        local_dir: output/
-        server_dir: /
-        secure: false
+      - uses: actions/checkout@v4
+      - name: Build and test (glibc 2.28)
+        run: docker run --rm -v "$PWD:/w" -w /w ${{ matrix.image }} scripts/build-linux-container.sh natives/${{ matrix.platform }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: natives-${{ matrix.platform }}
+          path: natives/${{ matrix.platform }}
+          if-no-files-found: error
 
   macos:
-    runs-on: macOS-11
-
+    runs-on: macos-latest
     steps:
-    - name: Checkout
-      uses: actions/checkout@v3.5.0
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build and test (universal x86_64 and arm64, macOS 11 or later)
+        run: scripts/build-native.sh natives/macos "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+      - name: Strip
+        run: strip -x natives/macos/libsc68.dylib && lipo -info natives/macos/libsc68.dylib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: natives-macos
+          path: natives/macos
+          if-no-files-found: error
 
-    - name: Dependencies
-      run: |
-        brew install autoconf automake gawk mawk
-
-    - name: libs
-      run: |
-        mkdir output
-        mkdir libs
-        mkdir libs/_compiled
-        mkdir libs/sc68-svn
-        mkdir libs/sc68-svn/_build
-        mkdir libs/portaudio
-        cd libs/portaudio
-        mkdir _build
-        git clone https://github.com/croissanne/portaudio_opensles.git
-        cd ../sc68-svn
-        svn export http://svn.code.sf.net/p/sc68/code/ sc68
-        cd sc68
-        ./tools/svn-bootstrap.sh
-
-    - name: macos-x86-64
-      run: |
-        DIST=x86_64-apple-darwin11
-        DST_NAME=sc68
-        DST_GCC=clang
-        DST_LIBS_DIR=$(pwd)/libs
-        DST_INCLUDES="-I$DST_LIBS_DIR/portaudio/portaudio_opensles/include -I$DST_LIBS_DIR/sc68-svn/sc68/file68 -I$DST_LIBS_DIR/sc68-svn/sc68/libsc68"
-        DST_LIBS="-lsc68 -lfile68 -lunice68"
-        mkdir libs/_compiled/$DIST
-        cd libs/sc68-svn/_build
-        mkdir $DIST
-        cd $DIST
-        mkdir as68
-        cd as68
-        ../../../sc68/as68/configure --without-ao --enable-static --disable-shared CFLAGS=-fPIC
-        make
-        make install
-        cd ..
-        ../../sc68/configure --without-ao --enable-static --disable-shared --disable-mac-universal CC=clang CFLAGS=-fPIC
-        make
-        cp libsc68/.libs/libsc68.a ../../../_compiled/$DIST/
-        cp file68/.libs/libfile68.a ../../../_compiled/$DIST/
-        cp unice68/.libs/libunice68.a ../../../_compiled/$DIST/
-        cd ../../..
-        mkdir portaudio/_build/$DIST
-        cd portaudio/_build/$DIST
-        ../../portaudio_opensles/configure --enable-static --disable-shared --without-jack --disable-mac-universal CC=clang CFLAGS=-fPIC
-        make
-        cp lib/.libs/libportaudio.a ../../../_compiled/$DIST/
-        cd ../../../..
-        mkdir bin
-        mkdir bin/$DIST
-        cd bin/$DIST
-        $DST_GCC -std=c99 $DST_INCLUDES -O3 -c -fPIC ../../$DST_NAME"_player.c"
-        $DST_GCC -dynamiclib -framework CoreAudio -framework AudioToolbox -framework AudioUnit -framework CoreFoundation -framework CoreServices -L$DST_LIBS_DIR/_compiled/$DIST -o lib$DST_NAME.dylib $DST_NAME"_player.o" -lcurl $DST_LIBS -lportaudio -pthread -lm -lz
-        cd ../..
-        mkdir output/darwin-x86-64
-        ls bin/$DIST/
-        cp bin/$DIST/libsc68.dylib output/darwin-x86-64/
-
-    - name: Deploy
-      uses: dennisameling/ftp-upload-action@v1.0.10
-      with:
-        server: ftp.b3dgs.com
-        username: ${{ secrets.FTP_USER }}
-        password: ${{ secrets.FTP_PASS }}
-        local_dir: output/
-        server_dir: /
-        secure: false
-
-  macos-aarch64:
-    runs-on: macOS-11
-
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
     steps:
-    - name: Checkout
-      uses: actions/checkout@v3.5.0
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-zlib
+      - name: Build and test (static, no MinGW runtime DLL)
+        run: scripts/build-native.sh natives/windows-x64 -G Ninja -DSC68_STATIC_ZLIB=ON "-DJAVA_HOME=$(cygpath -m "$JAVA_HOME")"
+      - name: Dependencies
+        run: objdump -p natives/windows-x64/sc68.dll | grep "DLL Name"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: natives-windows-x64
+          path: natives/windows-x64
+          if-no-files-found: error
 
-    - name: Dependencies
-      run: |
-        brew install autoconf automake gawk mawk
-
-    - name: libs
-      run: |
-        mkdir output
-        mkdir libs
-        mkdir libs/_compiled
-        mkdir libs/sc68-svn
-        mkdir libs/sc68-svn/_build
-        mkdir libs/portaudio
-        cd libs/portaudio
-        mkdir _build
-        git clone https://github.com/croissanne/portaudio_opensles.git
-        cd ../sc68-svn
-        svn export http://svn.code.sf.net/p/sc68/code/ sc68
-        cd sc68
-        ./tools/svn-bootstrap.sh
-
-    - name: macos-aarch64
-      run: |
-        DIST=aarch64-apple-darwin
-        DST_NAME=sc68
-        DST_GCC=clang
-        DST_LIBS_DIR=$(pwd)/libs
-        DST_INCLUDES="-I$DST_LIBS_DIR/portaudio/portaudio_opensles/include -I$DST_LIBS_DIR/sc68-svn/sc68/file68 -I$DST_LIBS_DIR/sc68-svn/sc68/libsc68"
-        DST_LIBS="-lsc68 -lfile68 -lunice68"
-        mkdir libs/_compiled/$DIST
-        cd libs/sc68-svn/_build
-        mkdir $DIST
-        cd $DIST
-        mkdir as68
-        cd as68
-        ../../../sc68/as68/configure --without-ao --enable-static --disable-shared CC=$DST_GCC CFLAGS=-fPIC
-        make
-        make install
-        cd ..
-        ../../sc68/configure --host=$DIST --without-ao --enable-static --disable-shared --disable-mac-universal CC=$DST_GCC CFLAGS="-fPIC -target arm64-apple-macos11"
-        make
-        cp libsc68/.libs/libsc68.a ../../../_compiled/$DIST/
-        cp file68/.libs/libfile68.a ../../../_compiled/$DIST/
-        cp unice68/.libs/libunice68.a ../../../_compiled/$DIST/
-        cd ../../..
-        mkdir portaudio/_build/$DIST
-        cd portaudio/_build/$DIST
-        ../../portaudio_opensles/configure --host=$DIST --enable-static --disable-shared --without-jack --disable-mac-universal CC=$DST_GCC CFLAGS="-fPIC -target arm64-apple-macos11"
-        make
-        cp lib/.libs/libportaudio.a ../../../_compiled/$DIST/
-        cd ../../../..
-        mkdir bin
-        mkdir bin/$DIST
-        cd bin/$DIST
-        $DST_GCC -std=c99 $DST_INCLUDES -O2 -c -fPIC -target arm64-apple-macos11 ../../$DST_NAME"_player.c"
-        $DST_GCC -target arm64-apple-macos11 -dynamiclib -framework CoreAudio -framework AudioToolbox -framework AudioUnit -framework CoreFoundation -framework CoreServices -L$DST_LIBS_DIR/_compiled/$DIST -o lib$DST_NAME.dylib $DST_NAME"_player.o" -lcurl $DST_LIBS -lportaudio -pthread -lm -lz
-        cd ../..
-        mkdir output/darwin-aarch64
-        ls bin/$DIST/
-        cp bin/$DIST/libsc68.dylib output/darwin-aarch64/
-
-    - name: Deploy
-      uses: dennisameling/ftp-upload-action@v1.0.10
-      with:
-        server: ftp.b3dgs.com
-        username: ${{ secrets.FTP_USER }}
-        password: ${{ secrets.FTP_PASS }}
-        local_dir: output/
-        server_dir: /
-        secure: false
-
-  linux-x86-32:
-    runs-on: ubuntu-latest
-
+  android:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        abi: [ arm64-v8a, armeabi-v7a, x86_64 ]
     steps:
-    - name: Setup Alpine Linux
-      id: alpine-target
-      uses: jirutka/setup-alpine@v1.1.3
-      with:
-        arch: x86
-        branch: v3.15
-        packages: >
-          build-base
-          coreutils
-          alsa-lib
-          alsa-lib-dev
-          alsa-utils-doc
-          alsaconf
-          alsa-ucm-conf
-          make
-          autoconf
-          automake
-          libtool
-          libao-dev
-          subversion
-          git
-          gawk
-          mawk
-          zlib
-          zlib-dev
-          zlib-static
-          libc-dev
-          gcc
-          gcompat
-          pulseaudio
-          pulseaudio-utils
+      - uses: actions/checkout@v4
+      - name: Build (API 26)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=${{ matrix.abi }} -DANDROID_PLATFORM=android-26
+          cmake --build build --parallel
+          mkdir -p natives/android/${{ matrix.abi }}
+          cp build/libsc68.so natives/android/${{ matrix.abi }}/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: natives-android-${{ matrix.abi }}
+          path: natives/android
+          if-no-files-found: error
 
-    - name: compile
-      run: |
-        DIST=i686-pc-linux-gnu
-        DST_NAME=sc68
-        DST_GCC=gcc
-        DST_LIBS_DIR=$(pwd)/sc68/libs
-        DST_INCLUDES="-I$DST_LIBS_DIR/portaudio/portaudio_opensles/include -I$DST_LIBS_DIR/sc68-svn/sc68/file68 -I$DST_LIBS_DIR/sc68-svn/sc68/libsc68"
-        DST_LIBS="-lsc68 -lfile68 -lunice68"
-        addgroup root audio
-        alsamixer
-        git clone https://github.com/b3dgs/sc68.git
-        cd sc68
-        mkdir output
-        mkdir bin
-        mkdir libs
-        mkdir libs/_compiled
-        mkdir libs/sc68-svn
-        mkdir libs/sc68-svn/_build
-        mkdir libs/portaudio
-        cd libs/portaudio
-        mkdir _build
-        git clone https://github.com/croissanne/portaudio_opensles.git
-        cd ../sc68-svn
-        svn export http://svn.code.sf.net/p/sc68/code/ sc68
-        cd sc68
-        ./tools/svn-bootstrap.sh
-        cd ../../..
-        mkdir libs/_compiled/$DIST
-        cd libs/sc68-svn/_build
-        mkdir $DIST
-        cd $DIST
-        mkdir as68
-        cd as68
-        ../../../sc68/as68/configure --without-ao --enable-static --disable-shared CFLAGS="-fPIC"
-        make
-        make install
-        cd ..
-        ../../sc68/configure --without-ao --enable-static --disable-shared CFLAGS="-fPIC"
-        make
-        cp libsc68/.libs/libsc68.a ../../../_compiled/$DIST/
-        cp file68/.libs/libfile68.a ../../../_compiled/$DIST/
-        cp unice68/.libs/libunice68.a ../../../_compiled/$DIST/
-        cd ../../..
-        mkdir portaudio/_build/$DIST
-        cd portaudio/_build/$DIST
-        ../../portaudio_opensles/configure --enable-static --disable-shared --with-alsa --without-jack --without-oss CFLAGS="-fPIC"
-        make
-        cp lib/.libs/libportaudio.a ../../../_compiled/$DIST/
-        cd ../../../..
-        mkdir bin/$DIST
-        cd bin/$DIST
-        $DST_GCC -static -std=c99 $DST_INCLUDES -O3 -fPIC -I/usr/glibc-compat/lib -c ../../$DST_NAME"_player.c" -Wl,--rpath=/usr/glibc-compat/lib
-        $DST_GCC -static -s -I/usr/glibc-compat/lib -L$DST_LIBS_DIR/_compiled/$DIST -shared -o lib$DST_NAME.so $DST_NAME"_player.o" $DST_LIBS -lc -lportaudio -lm -lpthread -lz -lasound -Wl,--rpath=/usr/glibc-compat/lib -Wl,--dynamic-linker=/usr/glibc-compat/lib/ld-linux.so.2
-        cd ../..
-        mkdir output/linux-x86
-        cp bin/$DIST/libsc68.so output/linux-x86/
-      shell: alpine.sh --root {0}
-
-# Skip as library depends on musl
-#    - name: Deploy
-#      uses: dennisameling/ftp-upload-action@v1.0.10
-#      with:
-#        server: ftp.b3dgs.com
-#        username: ${{ secrets.FTP_USER }}
-#        password: ${{ secrets.FTP_PASS }}
-#        local_dir: ${{ steps.alpine-target.outputs.root-path }}/home/runner/work/sc68/sc68/sc68/output/
-#        server_dir: /
-#        secure: false
+  package:
+    needs: [ linux, macos, windows, android ]
+    runs-on: ubuntu-24.04
+    env:
+      MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
+      MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
+      MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          server-id: central
+          server-username: MAVEN_USERNAME
+          server-password: MAVEN_PASSWORD
+      - name: Import the signing key
+        if: github.event_name == 'push' && env.MAVEN_USERNAME != ''
+        uses: crazy-max/ghaction-import-gpg@2dc316deee8e90f13e1a351ab510b4d5bc0c82cd
+        with:
+          gpg_private_key: ${{ secrets.GPG_B64 }}
+          passphrase: ${{ env.MAVEN_GPG_PASSPHRASE }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: natives-*
+          path: natives-download
+      - name: Lay out the natives
+        run: |
+          mkdir -p natives/android
+          for p in linux-x64 linux-arm64 macos windows-x64; do
+            mv "natives-download/natives-$p" "natives/$p"
+          done
+          for a in natives-download/natives-android-*; do
+            cp -r "$a"/* natives/android/
+          done
+          find natives -type f | sort
+      - name: Version from the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: mvn -B -q versions:set -DnewVersion="${GITHUB_REF_NAME#v}" -DgenerateBackupPoms=false
+      - name: Build and test (Java tests on the Linux library)
+        run: mvn -B verify -Pnatives -Dsc68.library="$PWD/natives/linux-x64/libsc68.so"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maven-artifacts
+          path: |
+            target/*.jar
+            target/*.aar
+            target/*.zip
+      - name: Publish snapshot
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && env.MAVEN_USERNAME != ''
+        run: mvn -B deploy -Pnatives,release -Dsc68.library="$PWD/natives/linux-x64/libsc68.so"
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v') && env.MAVEN_USERNAME != ''
+        run: mvn -B deploy -Pnatives,release -Dsc68.library="$PWD/natives/linux-x64/libsc68.so"

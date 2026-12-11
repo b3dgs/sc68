@@ -1,9 +1,119 @@
 # sc68
-[![Build](https://github.com/b3dgs/sc68/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/b3dgs/sc68/actions/workflows/build.yml) ![Platform](https://img.shields.io/badge/platform-win32%20%7C%20linux%20%7C%20arm%20%7C%20macos-lightgrey) [![Version](https://img.shields.io/badge/version-2.0.0-blue)](https://github.com/b3dgs/sc68/releases/tag/v2.0.0) [![License: GPL v3](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
-## SC68 used for emulation routine
-### https://sourceforge.net/projects/sc68/
+[![Build](https://github.com/b3dgs/sc68/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/b3dgs/sc68/actions/workflows/build.yml)
+[![License: GPL v3](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
-## PortAudio used for PCM output (WINMM for Windows, ALSA for Linux, OpenSLES for Android)
-### https://github.com/portaudio/portaudio
-### https://github.com/Gundersanne/portaudio_opensles
+A small decoder of [sc68](https://sourceforge.net/projects/sc68/) music (Atari ST and Amiga music replayed by
+a 68000 emulator) to 16-bit stereo PCM, for Java on desktop and Android. It holds:
+
+- the strict minimum of the sc68 C sources (emulator, Paula/YM chips, file loader), pinned at one revision;
+- a C decoder API without any audio output ([`native/include/sc68_decoder.h`](native/include/sc68_decoder.h));
+- its JNI binding, the Java class `com.b3dgs.sc68.Sc68`;
+- the build of the native library for Linux (x64, arm64), macOS (universal), Windows (x64) and Android
+  (arm64-v8a, armeabi-v7a, x86_64), published to Maven Central.
+
+It reads `.sc68` and `.sndh` files, packed with ICE or gzip or not. It plays nothing itself: the caller sends the
+PCM to its own audio output. [LionEngine](https://github.com/b3dgs/lionengine) uses it through its
+`lionengine-audio-codec-sc68` module, which also plays Sonic Arranger modules.
+
+## Use
+
+Maven coordinates: `com.b3dgs:sc68` (Java 11 or later), plus the native library of each target platform:
+
+| Platform | Classifier |
+|---|---|
+| Linux x64 (glibc 2.28 or later) | `natives-linux` |
+| Linux arm64 (glibc 2.28 or later) | `natives-linux-arm64` |
+| macOS 11 or later (x64 and arm64) | `natives-macos` |
+| Windows x64 | `natives-windows` |
+| Android (API 26 or later) | `android`, type `aar` (holds the Java classes too) |
+
+```xml
+<dependency>
+    <groupId>com.b3dgs</groupId>
+    <artifactId>sc68</artifactId>
+    <version>3.0.0</version>
+</dependency>
+<dependency>
+    <groupId>com.b3dgs</groupId>
+    <artifactId>sc68</artifactId>
+    <version>3.0.0</version>
+    <classifier>natives-linux</classifier>
+    <scope>runtime</scope>
+</dependency>
+```
+
+```groovy
+// Android (Gradle)
+implementation 'com.b3dgs:sc68:3.0.0:android@aar'
+```
+
+On desktop the library is extracted from the natives JAR once, to `${java.io.tmpdir}/b3dgs-sc68-<version>-<platform>/`.
+The system property `com.b3dgs.sc68.library` gives the path of a library to load instead. On Android the AAR puts
+it in the APK and `System.loadLibrary` loads it.
+
+```java
+byte[] data = Files.readAllBytes(Path.of("music.sc68"));
+try (Sc68 music = Sc68.open(data, 44100))
+{
+    music.play(1, Sc68.LOOP_DEFAULT);          // tracks are 1 to getTracks()
+    short[] pcm = new short[1024 * Sc68.CHANNELS];
+    int frames;
+    while ((frames = music.read(pcm, 0, 1024)) > 0)
+    {
+        // pcm holds frames * 2 samples, interleaved left and right
+    }
+}
+```
+
+- `open` reads the whole file from memory; the rate is 8000 to 96000 Hz.
+- `play(track, loops)`: `LOOP_DEFAULT` uses the loop count of the file, `LOOP_FOREVER` never ends, a positive
+  value plays that many times. The default track is already playing after `open`.
+- `read` returns fewer frames than asked only at the end of the track, then 0. It throws `IOException` on an
+  emulation error.
+- `getLength(track)` gives the length in milliseconds of one play, 0 when unknown.
+- An instance is not thread safe; distinct instances can decode in parallel.
+
+The C API is the same (`sc68_decoder_open`, `_play`, `_read`, `_close`, ...) for use without Java.
+
+## Build
+
+Needs CMake 3.16, a C99 compiler, zlib and a JDK (for `jni.h`); Maven 3.9 and JDK 17 or later for the Java part.
+
+```sh
+scripts/build-native.sh natives/linux-x64                      # build/libsc68.so, runs the C test
+mvn -B verify                                                   # Java tests on build/libsc68.so
+```
+
+- Options: `-DSC68_JNI=OFF` (C library only), `-DSC68_STATIC_ZLIB=ON` (link zlib statically),
+  `-DSC68_TESTS=OFF`.
+- Android: add `-DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake -DANDROID_ABI=<abi>
+  -DANDROID_PLATFORM=android-26`.
+- On macOS use `mvn -B verify -Pmacos`, on Windows `-Pwindows`, or give `-Dsc68.library=<path>`.
+- `mvn -B package -Pnatives -Dnatives.dir=<folder>` packages the natives JARs, the AAR and the native sources
+  from `<folder>/linux-x64/`, `linux-arm64/`, `macos/`, `windows-x64/` and `android/<abi>/`, as CI lays them out.
+
+## Update sc68
+
+The sources under [`third_party/sc68`](third_party/sc68) are a whitelist of the sc68 Subversion repository at the
+revision in [`third_party/sc68/REVISION`](third_party/sc68/REVISION), unchanged, plus the generated
+`libsc68/sc68/trap68.h`. To move to another revision (needs `svn`, autotools and a C compiler):
+
+```sh
+scripts/import-sc68.sh <revision>
+```
+
+Then build, run both test suites, and add a new source file to `CMakeLists.txt` if the build needs one.
+
+## Release
+
+CI builds every platform on each push and pull request. A push to `master` publishes a snapshot, a tag `vX.Y.Z`
+publishes that release, both to Maven Central and signed. The secrets, shared by the b3dgs organization, are
+`MAVEN_USERNAME` and `MAVEN_PASSWORD` (a Central Portal token), `GPG_B64` (the signing key) and `GPG_PASSPHRASE`.
+Without them CI only builds.
+
+## License
+
+GPL-3.0-or-later, as sc68 (Benjamin Gerard and its other authors, see
+[`third_party/sc68/AUTHORS`](third_party/sc68/AUTHORS)). A program that links this library is a combined work
+under the GPL.
