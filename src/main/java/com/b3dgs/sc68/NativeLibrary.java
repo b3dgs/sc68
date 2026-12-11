@@ -1,0 +1,246 @@
+/*
+ * Copyright (C) 2013-2026 Byron 3D Games Studio (www.b3dgs.com) Pierre-Alexandre (contact@b3dgs.com)
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+package com.b3dgs.sc68;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.Locale;
+import java.util.Properties;
+
+/**
+ * Finds and loads the native library of the decoder, once per class loader.
+ */
+final class NativeLibrary
+{
+    /** System property naming the library file to load instead of the bundled one. */
+    static final String PROPERTY_PATH = "com.b3dgs.sc68.library";
+    /** Folder of the natives in the natives JARs. */
+    static final String RESOURCE_FOLDER = "/com/b3dgs/sc68/natives/";
+    /** Name of the library. */
+    static final String NAME = "sc68";
+
+    private static final Object LOCK = new Object();
+    private static boolean loaded;
+
+    /**
+     * Loads the library, once.
+     *
+     * @throws UnsatisfiedLinkError if no library matches the running system.
+     */
+    static void load()
+    {
+        synchronized (LOCK)
+        {
+            if (loaded)
+            {
+                return;
+            }
+            final String path = System.getProperty(PROPERTY_PATH);
+            if (path != null && !path.isEmpty())
+            {
+                System.load(new File(path).getAbsolutePath());
+            }
+            else if (isAndroid())
+            {
+                System.loadLibrary(NAME);
+            }
+            else
+            {
+                loadBundled();
+            }
+            loaded = true;
+        }
+    }
+
+    /**
+     * Gives the folder of the natives of a system in the natives JARs.
+     *
+     * @param os The value of {@code os.name}.
+     * @param arch The value of {@code os.arch}.
+     * @return The folder name ({@code linux-x64}, {@code linux-arm64}, {@code macos}, {@code windows-x64},
+     *         {@code windows-arm64}), or <code>null</code> for a system without natives.
+     */
+    static String platform(String os, String arch)
+    {
+        final String system = os.toLowerCase(Locale.ROOT);
+        final String cpu = arch.toLowerCase(Locale.ROOT);
+        final boolean x64 = "amd64".equals(cpu) || "x86_64".equals(cpu);
+        final boolean arm64 = "aarch64".equals(cpu) || "arm64".equals(cpu);
+        if (system.startsWith("mac") || system.startsWith("darwin"))
+        {
+            return x64 || arm64 ? "macos" : null;
+        }
+        final String prefix;
+        if (system.startsWith("linux"))
+        {
+            prefix = "linux";
+        }
+        else if (system.startsWith("windows"))
+        {
+            prefix = "windows";
+        }
+        else
+        {
+            return null;
+        }
+        if (x64)
+        {
+            return prefix + "-x64";
+        }
+        if (arm64)
+        {
+            return prefix + "-arm64";
+        }
+        return null;
+    }
+
+    private static boolean isAndroid()
+    {
+        return "Dalvik".equals(System.getProperty("java.vm.name"));
+    }
+
+    private static void loadBundled()
+    {
+        final String platform = platform(System.getProperty("os.name", ""), System.getProperty("os.arch", ""));
+        if (platform == null)
+        {
+            throw new UnsatisfiedLinkError("sc68: no native library for " + System.getProperty("os.name") + " "
+                                           + System.getProperty("os.arch"));
+        }
+        final String file = System.mapLibraryName(NAME);
+        final String resource = RESOURCE_FOLDER + platform + "/" + file;
+        try (InputStream input = NativeLibrary.class.getResourceAsStream(resource))
+        {
+            if (input == null)
+            {
+                throw new UnsatisfiedLinkError("sc68: " + resource + " not on the class path, add the natives JAR "
+                                               + "of " + platform + " (classifier natives-" + classifier(platform)
+                                               + ")");
+            }
+            final File folder = new File(System.getProperty("java.io.tmpdir"),
+                                         "b3dgs-sc68-" + version() + "-" + platform);
+            final File target = new File(folder, file);
+            extract(input, folder, target);
+            System.load(target.getAbsolutePath());
+        }
+        catch (final IOException exception)
+        {
+            final UnsatisfiedLinkError error = new UnsatisfiedLinkError("sc68: cannot extract " + resource);
+            error.initCause(exception);
+            throw error;
+        }
+    }
+
+    /**
+     * Gives the classifier of the natives JAR of a platform.
+     *
+     * @param platform The platform folder.
+     * @return The classifier suffix.
+     */
+    static String classifier(String platform)
+    {
+        if ("linux-x64".equals(platform))
+        {
+            return "linux";
+        }
+        if ("windows-x64".equals(platform))
+        {
+            return "windows";
+        }
+        return platform;
+    }
+
+    /**
+     * Writes the library once per version: a file already extracted by another process with the same size is kept.
+     * The library is written to a temporary file of the same folder, then renamed, so a reader never loads a file
+     * being written.
+     */
+    private static void extract(InputStream input, File folder, File target) throws IOException
+    {
+        final byte[] bytes = readAll(input);
+        if (target.isFile() && target.length() == bytes.length)
+        {
+            return;
+        }
+        if (!folder.isDirectory() && !folder.mkdirs() && !folder.isDirectory())
+        {
+            throw new IOException("cannot create " + folder);
+        }
+        final File temporary = File.createTempFile(NAME, ".tmp", folder);
+        try (OutputStream output = new FileOutputStream(temporary))
+        {
+            output.write(bytes);
+        }
+        if (!temporary.renameTo(target))
+        {
+            // Another process may have written the same file meanwhile: it is kept.
+            temporary.delete();
+            if (!target.isFile() || target.length() != bytes.length)
+            {
+                throw new IOException("cannot write " + target);
+            }
+        }
+    }
+
+    private static byte[] readAll(InputStream input) throws IOException
+    {
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        final byte[] buffer = new byte[65536];
+        int read;
+        while ((read = input.read(buffer)) >= 0)
+        {
+            output.write(buffer, 0, read);
+        }
+        return output.toByteArray();
+    }
+
+    /**
+     * Gives the version of this binding, from the properties written by the build.
+     *
+     * @return The version, {@code dev} when unknown.
+     */
+    static String version()
+    {
+        try (InputStream input = NativeLibrary.class.getResourceAsStream("sc68.properties"))
+        {
+            if (input != null)
+            {
+                final Properties properties = new Properties();
+                properties.load(input);
+                final String version = properties.getProperty("version");
+                if (version != null && !version.isEmpty() && !version.startsWith("$"))
+                {
+                    return version;
+                }
+            }
+        }
+        catch (final IOException exception)
+        {
+            return "dev";
+        }
+        return "dev";
+    }
+
+    private NativeLibrary()
+    {
+        throw new AssertionError();
+    }
+}

@@ -1,0 +1,4 @@
+# The native library calls back no Java code, but its JNI functions are found by the names of these methods.
+-keepclasseswithmembernames class com.b3dgs.sc68.Sc68 {
+    native <methods>;
+}

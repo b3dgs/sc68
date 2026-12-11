@@ -1,0 +1,42 @@
+/*
+ * Configuration of the sc68 sources, written by CMake in place of the autotools config.h of each
+ * part of sc68 (unice68, file68, libsc68). Only the switches the sources read are listed.
+ */
+#ifndef SC68_NATIVE_CONFIG_H
+#define SC68_NATIVE_CONFIG_H
+
+#define PACKAGE_NAME "sc68"
+#define PACKAGE_VERSION "3.0.0.@SC68_REVISION@"
+#define PACKAGE_STRING "sc68 3.0.0.@SC68_REVISION@"
+#define PACKAGE_URL "http://sc68.atari.org"
+#define PACKAGE_VERNUM ((3<<28)+(0<<20)+(0<<12)+@SC68_REVISION@)
+
+#define FILE68_UNICE68 "2.0.0.@SC68_REVISION@"
+#define LIBSC68_FILE68 "3.0.0.@SC68_REVISION@"
+#cmakedefine FILE68_Z "@FILE68_Z@"
+#cmakedefine HAVE_ZLIB_H 1
+
+/* No built-in replay table, no track length database, no registry, no dialogs. */
+#define HAVE_TIMEDB_INC_H 0
+
+#cmakedefine HAVE_ASSERT_H 1
+#cmakedefine HAVE_FCNTL_H 1
+#cmakedefine HAVE_LIBGEN_H 1
+#cmakedefine HAVE_LIMITS_H 1
+#cmakedefine HAVE_STDINT_H 1
+#cmakedefine HAVE_STDLIB_H 1
+#cmakedefine HAVE_STRING_H 1
+#cmakedefine HAVE_SYS_TYPES_H 1
+#cmakedefine HAVE_UNISTD_H 1
+#cmakedefine HAVE_BASENAME 1
+#cmakedefine HAVE_FSYNC 1
+#cmakedefine HAVE_FDATASYNC 1
+#cmakedefine HAVE_GETENV 1
+#cmakedefine HAVE_SLEEP 1
+#cmakedefine HAVE_USLEEP 1
+
+#ifndef NDEBUG
+# define NDEBUG 1
+#endif
+
+#endif
