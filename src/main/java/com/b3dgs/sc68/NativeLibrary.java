@@ -28,6 +28,8 @@ import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Properties;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Finds and loads the native library of the decoder, once per class loader.
@@ -41,6 +43,7 @@ final class NativeLibrary
     /** Name of the library. */
     static final String NAME = "sc68";
 
+    private static final Logger LOGGER = Logger.getLogger(NativeLibrary.class.getName());
     private static final String LINUX = "linux";
     private static final String WINDOWS = "windows";
     private static final int BUFFER_SIZE = 65536;
@@ -268,9 +271,9 @@ final class NativeLibrary
                 }
             }
         }
-        catch (final IOException ignored)
+        catch (final IOException exception)
         {
-            // No properties: the version is unknown.
+            LOGGER.log(Level.FINE, "Unable to read the version", exception);
             return "dev";
         }
         return "dev";
