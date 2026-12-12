@@ -1,4 +1,4 @@
-# Analyzes the Java binding, the C API and the decoder with SonarCloud (sonar-project.properties: the imported
+# Analyzes (with coverage) the Java binding, the C API and the decoder with SonarCloud (sonar-project.properties: the imported
 # third_party/ code is excluded). Needs the SONAR_TOKEN secret, shared by the b3dgs organization: without it
 # (forks, pull requests from forks) the analysis is skipped and the build only runs the tests.
 # The project must not use SonarCloud "Automatic Analysis": it does not read C and C++ and refuses a CI analysis.
@@ -31,10 +31,19 @@ jobs:
           cache: maven
       - name: zlib
         run: sudo apt-get install -y --no-install-recommends zlib1g-dev
-      - name: Build and test the native library (writes build/compile_commands.json)
-        run: scripts/build-native.sh natives/linux-x64 -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-      - name: Build and test the Java binding
-        run: mvn -B verify
+      - name: Build and test the native library (compilation database, gcov instrumentation)
+        run: >
+          scripts/build-native.sh natives/linux-x64 -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          -DCMAKE_C_FLAGS=--coverage -DCMAKE_CXX_FLAGS=--coverage
+          -DCMAKE_SHARED_LINKER_FLAGS=--coverage -DCMAKE_EXE_LINKER_FLAGS=--coverage
+      - name: Build and test the Java binding (JaCoCo; the library writes gcov data too)
+        run: mvn -B verify -Pcoverage
+      - name: C and C++ coverage report
+        run: |
+          pip install gcovr
+          gcovr --root . --object-directory build --filter 'native/src/' --filter 'native/include/' \
+            --gcov-ignore-errors=no_working_dir_found --gcov-ignore-errors=source_not_found \
+            --sonarqube build/coverage-sonar.xml
       - name: Analyze
         if: env.SONAR_TOKEN != ''
         uses: SonarSource/sonarqube-scan-action@v6
