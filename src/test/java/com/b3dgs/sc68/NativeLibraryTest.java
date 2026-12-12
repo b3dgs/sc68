@@ -16,13 +16,20 @@
  */
 package com.b3dgs.sc68;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Test the platform names of the natives.
+ * Test the platform names and the extraction of the natives.
  */
 final class NativeLibraryTest
 {
@@ -62,5 +69,24 @@ final class NativeLibraryTest
         assertEquals("macos", NativeLibrary.classifier("macos"));
         assertEquals("windows", NativeLibrary.classifier("windows-x64"));
         assertEquals("windows-arm64", NativeLibrary.classifier("windows-arm64"));
+    }
+
+    /**
+     * Test the extraction: written once, kept with the same content, replaced with another content.
+     *
+     * @param folder The temporary folder.
+     * @throws IOException If failure.
+     */
+    @Test
+    void testExtract(@TempDir File folder) throws IOException
+    {
+        final File target = new File(new File(folder, "natives"), "libsc68.so");
+        NativeLibrary.extract(new ByteArrayInputStream(new byte[] {1, 2, 3}), target.getParentFile(), target);
+        assertArrayEquals(new byte[] {1, 2, 3}, Files.readAllBytes(target.toPath()));
+        NativeLibrary.extract(new ByteArrayInputStream(new byte[] {1, 2, 3}), target.getParentFile(), target);
+        assertArrayEquals(new byte[] {1, 2, 3}, Files.readAllBytes(target.toPath()));
+        NativeLibrary.extract(new ByteArrayInputStream(new byte[] {4, 5, 6}), target.getParentFile(), target);
+        assertArrayEquals(new byte[] {4, 5, 6}, Files.readAllBytes(target.toPath()));
+        assertEquals(1, target.getParentFile().list().length);
     }
 }

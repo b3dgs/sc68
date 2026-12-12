@@ -18,10 +18,12 @@ package com.b3dgs.sc68;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Properties;
 
@@ -169,14 +171,14 @@ final class NativeLibrary
     }
 
     /**
-     * Writes the library once per version: a file already extracted by another process with the same size is kept.
-     * The library is written to a temporary file of the same folder, then renamed, so a reader never loads a file
-     * being written.
+     * Writes the library once per version: a file already extracted with the same content is kept (a snapshot rebuilt
+     * under the same version replaces it). The library is written to a temporary file of the same folder, then
+     * renamed, so a reader never loads a file being written.
      */
-    private static void extract(InputStream input, File folder, File target) throws IOException
+    static void extract(InputStream input, File folder, File target) throws IOException
     {
         final byte[] bytes = readAll(input);
-        if (target.isFile() && target.length() == bytes.length)
+        if (sameContent(target, bytes))
         {
             return;
         }
@@ -189,14 +191,26 @@ final class NativeLibrary
         {
             output.write(bytes);
         }
-        if (!temporary.renameTo(target))
+        if (!temporary.renameTo(target) && !(target.delete() && temporary.renameTo(target)))
         {
             // Another process may have written the same file meanwhile: it is kept.
             temporary.delete();
-            if (!target.isFile() || target.length() != bytes.length)
+            if (!sameContent(target, bytes))
             {
                 throw new IOException("cannot write " + target);
             }
+        }
+    }
+
+    private static boolean sameContent(File target, byte[] bytes) throws IOException
+    {
+        if (!target.isFile() || target.length() != bytes.length)
+        {
+            return false;
+        }
+        try (InputStream input = new FileInputStream(target))
+        {
+            return Arrays.equals(readAll(input), bytes);
         }
     }
 
