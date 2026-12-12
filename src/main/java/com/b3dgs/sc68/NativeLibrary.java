@@ -1,16 +1,16 @@
 /*
  * Copyright (C) 2013-2026 Byron 3D Games Studio (www.b3dgs.com) Pierre-Alexandre (contact@b3dgs.com)
- *
+ * 
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
- *
+ * 
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  * GNU General Public License for more details.
- *
+ * 
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
@@ -23,6 +23,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Properties;
@@ -39,6 +41,9 @@ final class NativeLibrary
     /** Name of the library. */
     static final String NAME = "sc68";
 
+    private static final String LINUX = "linux";
+    private static final String WINDOWS = "windows";
+    private static final int BUFFER_SIZE = 65536;
     private static final Object LOCK = new Object();
     private static boolean loaded;
 
@@ -83,35 +88,47 @@ final class NativeLibrary
     static String platform(String os, String arch)
     {
         final String system = os.toLowerCase(Locale.ROOT);
-        final String cpu = arch.toLowerCase(Locale.ROOT);
-        final boolean x64 = "amd64".equals(cpu) || "x86_64".equals(cpu);
-        final boolean arm64 = "aarch64".equals(cpu) || "arm64".equals(cpu);
-        if (system.startsWith("mac") || system.startsWith("darwin"))
+        final String cpu = architecture(arch.toLowerCase(Locale.ROOT));
+        final String folder;
+        if (cpu == null)
         {
-            return x64 || arm64 ? "macos" : null;
+            folder = null;
         }
-        final String prefix;
-        if (system.startsWith("linux"))
+        else if (system.startsWith("mac") || system.startsWith("darwin"))
         {
-            prefix = "linux";
+            folder = "macos";
         }
-        else if (system.startsWith("windows"))
+        else if (system.startsWith(LINUX))
         {
-            prefix = "windows";
+            folder = LINUX + "-" + cpu;
+        }
+        else if (system.startsWith(WINDOWS))
+        {
+            folder = WINDOWS + "-" + cpu;
         }
         else
         {
-            return null;
+            folder = null;
         }
-        if (x64)
+        return folder;
+    }
+
+    private static String architecture(String cpu)
+    {
+        final String architecture;
+        if ("amd64".equals(cpu) || "x86_64".equals(cpu))
         {
-            return prefix + "-x64";
+            architecture = "x64";
         }
-        if (arm64)
+        else if ("aarch64".equals(cpu) || "arm64".equals(cpu))
         {
-            return prefix + "-arm64";
+            architecture = "arm64";
         }
-        return null;
+        else
+        {
+            architecture = null;
+        }
+        return architecture;
     }
 
     private static boolean isAndroid()
@@ -161,11 +178,11 @@ final class NativeLibrary
     {
         if ("linux-x64".equals(platform))
         {
-            return "linux";
+            return LINUX;
         }
         if ("windows-x64".equals(platform))
         {
-            return "windows";
+            return WINDOWS;
         }
         return platform;
     }
@@ -191,13 +208,18 @@ final class NativeLibrary
         {
             output.write(bytes);
         }
-        if (!temporary.renameTo(target) && !(target.delete() && temporary.renameTo(target)))
+        try
         {
-            // Another process may have written the same file meanwhile: it is kept.
-            temporary.delete();
+            Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE,
+                       StandardCopyOption.REPLACE_EXISTING);
+        }
+        catch (final IOException exception)
+        {
+            // Another process may have written the same file meanwhile, or loaded it: it is kept.
+            Files.deleteIfExists(temporary.toPath());
             if (!sameContent(target, bytes))
             {
-                throw new IOException("cannot write " + target);
+                throw new IOException("cannot write " + target, exception);
             }
         }
     }
@@ -217,7 +239,7 @@ final class NativeLibrary
     private static byte[] readAll(InputStream input) throws IOException
     {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
-        final byte[] buffer = new byte[65536];
+        final byte[] buffer = new byte[BUFFER_SIZE];
         int read;
         while ((read = input.read(buffer)) >= 0)
         {
@@ -246,8 +268,9 @@ final class NativeLibrary
                 }
             }
         }
-        catch (final IOException exception)
+        catch (final IOException ignored)
         {
+            // No properties: the version is unknown.
             return "dev";
         }
         return "dev";
