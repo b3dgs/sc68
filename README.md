@@ -105,6 +105,14 @@ scripts/import-sc68.sh <revision>
 
 Then build, run both test suites, and add a new source file to `CMakeLists.txt` if the build needs one.
 
+## Quality
+
+[`.github/workflows/sonar.yml`](.github/workflows/sonar.yml) builds the library, runs both test suites and sends the
+Java binding, the C API and the decoder to [SonarCloud](https://sonarcloud.io/project/overview?id=b3dgs_sc68)
+(settings in [`sonar-project.properties`](sonar-project.properties)). The imported code under `third_party/` is
+excluded. It needs the `SONAR_TOKEN` secret of the b3dgs organization; without it the analysis is skipped. The
+SonarCloud project must not use "Automatic Analysis", which does not read C and C++.
+
 ## Release
 
 CI builds every platform on each push and pull request. A push to `main` publishes a snapshot, a tag `vX.Y.Z`
