@@ -19,7 +19,6 @@
 
 #include <sc68/sc68.h>
 
-#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -56,6 +55,7 @@ static pthread_mutex_t init_lock = PTHREAD_MUTEX_INITIALIZER;
 /* Messages of sc68 are dropped: a failure is reported through sc68_decoder_error. */
 static void quiet(void)
 {
+    /* Nothing: the message is dropped. */
 }
 
 static void init_sc68(void)
@@ -97,23 +97,19 @@ static int ensure_init(void)
     return init_result;
 }
 
-static void set_error(char * target, int size, const char * format, ...)
+static void set_error(char * target, int size, const char * message)
 {
-    va_list args;
-
     if (target == NULL || size <= 0)
     {
         return;
     }
-    va_start(args, format);
-    vsnprintf(target, (size_t) size, format, args);
-    va_end(args);
+    snprintf(target, (size_t) size, "%s", message);
 }
 
 static void keep_sc68_error(sc68_decoder_t * decoder, const char * action)
 {
     const char * reason = sc68_error(decoder->sc68);
-    set_error(decoder->error, ERROR_SIZE, "%s: %s", action, reason != NULL ? reason : "unknown reason");
+    snprintf(decoder->error, ERROR_SIZE, "%s: %s", action, reason != NULL ? reason : "unknown reason");
 }
 
 sc68_decoder_t * sc68_decoder_open(const void * data, int size, int rate, char * error, int error_size)
@@ -129,7 +125,10 @@ sc68_decoder_t * sc68_decoder_open(const void * data, int size, int rate, char *
     }
     if (rate < RATE_MIN || rate > RATE_MAX)
     {
-        set_error(error, error_size, "rate %d out of [%d, %d]", rate, RATE_MIN, RATE_MAX);
+        if (error != NULL && error_size > 0)
+        {
+            snprintf(error, (size_t) error_size, "rate %d out of [%d, %d]", rate, RATE_MIN, RATE_MAX);
+        }
         return NULL;
     }
     if (ensure_init() != 0)
@@ -158,7 +157,11 @@ sc68_decoder_t * sc68_decoder_open(const void * data, int size, int rate, char *
     if (sc68_load_mem(decoder->sc68, data, size) != 0)
     {
         const char * reason = sc68_error(decoder->sc68);
-        set_error(error, error_size, "not a readable sc68 or sndh file: %s", reason != NULL ? reason : "unknown reason");
+        if (error != NULL && error_size > 0)
+        {
+            snprintf(error, (size_t) error_size, "not a readable sc68 or sndh file: %s",
+                     reason != NULL ? reason : "unknown reason");
+        }
         sc68_decoder_close(decoder);
         return NULL;
     }
@@ -177,7 +180,7 @@ sc68_decoder_t * sc68_decoder_open(const void * data, int size, int rate, char *
     }
     if (sc68_decoder_play(decoder, sc68_cntl(decoder->sc68, SC68_GET_DEFTRK), SC68_DECODER_LOOP_DEFAULT) != 0)
     {
-        set_error(error, error_size, "%s", decoder->error);
+        set_error(error, error_size, decoder->error);
         sc68_decoder_close(decoder);
         return NULL;
     }
@@ -202,12 +205,12 @@ int sc68_decoder_play(sc68_decoder_t * decoder, int track, int loops)
     }
     if (track < 1 || track > decoder->tracks)
     {
-        set_error(decoder->error, ERROR_SIZE, "track %d out of [1, %d]", track, decoder->tracks);
+        snprintf(decoder->error, ERROR_SIZE, "track %d out of [1, %d]", track, decoder->tracks);
         return -1;
     }
     if (loops < SC68_DECODER_LOOP_FOREVER)
     {
-        set_error(decoder->error, ERROR_SIZE, "loops %d below %d", loops, SC68_DECODER_LOOP_FOREVER);
+        snprintf(decoder->error, ERROR_SIZE, "loops %d below %d", loops, SC68_DECODER_LOOP_FOREVER);
         return -1;
     }
     if (sc68_play(decoder->sc68, track, loops) != 0)
