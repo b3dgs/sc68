@@ -1,0 +1,40 @@
+# Analyzes the Java binding, the C API and the decoder with SonarCloud (sonar-project.properties: the imported
+# third_party/ code is excluded). Needs the SONAR_TOKEN secret, shared by the b3dgs organization: without it
+# (forks, pull requests from forks) the analysis is skipped and the build only runs the tests.
+# The project must not use SonarCloud "Automatic Analysis": it does not read C and C++ and refuses a CI analysis.
+
+name: Sonar
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sonar:
+    runs-on: ubuntu-24.04
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: zlib
+        run: sudo apt-get install -y --no-install-recommends zlib1g-dev
+      - name: Build and test the native library (writes build/compile_commands.json)
+        run: scripts/build-native.sh natives/linux-x64 -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+      - name: Build and test the Java binding
+        run: mvn -B verify
+      - name: Analyze
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v6
