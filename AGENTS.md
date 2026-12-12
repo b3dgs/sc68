@@ -83,7 +83,7 @@ result before merging. A MinGW cross build (`-DSC68_JNI=OFF -DSC68_STATIC_ZLIB=O
   `jni`, `java`, `sc68` (import), `android`, `ci`, `release`. An incompatible change adds `!` and a
   `BREAKING CHANGE:` footer.
 - One reviewable change per pull request; an sc68 import is its own pull request, without other changes.
-- Pull requests target `master`. A tag `vX.Y.Z` on `master` publishes a release (README, "Release").
+- Pull requests target `main`. A tag `vX.Y.Z` on `main` publishes a release (README, "Release").
 
 ## 7. End of task
 
