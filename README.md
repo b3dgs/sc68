@@ -110,7 +110,8 @@ Then build, run both test suites, and add a new source file to `CMakeLists.txt` 
 [`.github/workflows/sonar.yml`](.github/workflows/sonar.yml) builds the library, runs both test suites and sends the
 Java binding, the C API and the decoder to [SonarCloud](https://sonarcloud.io/project/overview?id=b3dgs_sc68)
 (settings in [`sonar-project.properties`](sonar-project.properties)). The imported code under `third_party/` is
-excluded. It needs the `SONAR_TOKEN` secret of the b3dgs organization; without it the analysis is skipped. The
+excluded. Coverage comes from JaCoCo (`mvn -B verify -Pcoverage`, Java) and gcov through gcovr (C and C++, from the C test and
+the Java tests running on a library built with `--coverage`). It needs the `SONAR_TOKEN` secret of the b3dgs organization; without it the analysis is skipped. The
 SonarCloud project must not use "Automatic Analysis", which does not read C and C++.
 
 ## Release
