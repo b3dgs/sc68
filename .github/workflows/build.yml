@@ -117,8 +117,8 @@ jobs:
           java-version: '25'
           cache: maven
           server-id: sonatype-central
-          server-username: MAVEN_USERNAME
-          server-password: MAVEN_PASSWORD
+          server-username-env-var: MAVEN_USERNAME
+          server-password-env-var: MAVEN_PASSWORD
       - name: Import the signing key
         if: github.event_name == 'push' && env.MAVEN_USERNAME != ''
         uses: crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb
