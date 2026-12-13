@@ -218,6 +218,11 @@ if(WIN32)
   # sc68.dll, without the lib prefix of MinGW, and without a dependency on the MinGW runtime DLLs.
   set_target_properties(sc68 PROPERTIES PREFIX "")
   target_link_options(sc68 PRIVATE -static-libgcc -static)
+  if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+    # 32-bit x86: the JNI functions are __stdcall. Export them without the @<size> suffix of their decorated name,
+    # under the plain name the JVM looks for.
+    target_link_options(sc68 PRIVATE -Wl,--kill-at)
+  endif()
 endif()
 if(NOT APPLE AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
   # No symbol table in release builds: only the exported functions stay visible.

@@ -35,11 +35,11 @@ test data and messages. A request in another language is translated before anyth
 
 - No audio output, threads, or file system access in the decoder: it turns bytes into PCM, nothing more.
 - No new dependency (C or Java) without a reason in the pull request and its license in the README. The native
-  library may need only the C runtime and zlib (zlib is linked statically on Windows).
+  library may need only the C runtime and zlib (zlib is linked statically on every Windows architecture).
 - Do not change the public C or Java API, the Maven coordinates, the classifiers or the native resource paths
   without updating `README.md`, the tests and the version (section 4). LionEngine depends on them.
 - Do not use `java.lang.foreign` or any API that Android lacks: the same classes run on Android (JNI only).
-  Main code targets Java 11 (`release` 11).
+  The Java code targets Java 21 (`release` 21).
 - Never commit secrets, signing keys or build output (`build*/`, `target/`, `natives/`).
 - Never claim a test was run if it was not; never skip tests to make a build pass.
 
@@ -73,8 +73,10 @@ Run, and report each command with its result:
 | Android build of one ABI (NDK needed) | see README, "Build" |
 | Exported symbols | `nm -D --defined-only build/libsc68.so` |
 
-Platforms you cannot build locally (macOS, Windows, Linux arm64) are built by CI on the pull request: check its
-result before merging (section 6 says when a macOS job that could not run may be left out). A MinGW cross build (`-DSC68_JNI=OFF -DSC68_STATIC_ZLIB=ON`) checks that Windows compiles.
+Platforms you cannot build locally (macOS, Windows x64, x86 and arm64, Linux arm64, arm32 and x86) are built and
+tested by CI on the pull request: check its result before merging (section 6 says when a macOS job that could not run
+may be left out). A MinGW cross build (`-DSC68_JNI=OFF -DSC68_STATIC_ZLIB=ON` with the
+`x86_64-w64-mingw32-*-posix` or `i686-w64-mingw32-*-posix` compilers) checks that Windows x64 or x86 compiles.
 
 ## 6. Commits and pull requests
 

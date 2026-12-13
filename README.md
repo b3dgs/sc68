@@ -9,8 +9,8 @@ a 68000 emulator) to 16-bit stereo PCM, for Java on desktop and Android. It hold
 - the strict minimum of the sc68 C sources (emulator, Paula/YM chips, file loader), pinned at one revision;
 - a C decoder API without any audio output ([`native/include/sc68_decoder.h`](native/include/sc68_decoder.h));
 - its JNI binding, the Java class `com.b3dgs.sc68.Sc68`;
-- the build of the native library for Linux (x64, arm64), macOS (universal), Windows (x64) and Android
-  (arm64-v8a, armeabi-v7a, x86_64), published to Maven Central.
+- the build of the native library for Linux (x64, x86, arm64, arm32), macOS (universal), Windows (x64, x86, arm64)
+  and Android (arm64-v8a, armeabi-v7a, x86_64), published to Maven Central.
 
 It reads `.sc68` and `.sndh` files, packed with ICE or gzip or not. It plays nothing itself: the caller sends the
 PCM to its own audio output. [LionEngine](https://github.com/b3dgs/lionengine) uses it through its
@@ -18,15 +18,24 @@ PCM to its own audio output. [LionEngine](https://github.com/b3dgs/lionengine) u
 
 ## Use
 
-Maven coordinates: `com.b3dgs:sc68` (Java 11 or later), plus the native library of each target platform:
+Maven coordinates: `com.b3dgs:sc68` (Java 21 or later), plus the native library of each target platform:
 
 | Platform | Classifier |
 |---|---|
 | Linux x64 (glibc 2.28 or later) | `natives-linux` |
+| Linux x86 (glibc 2.28 or later) | `natives-linux-x86` |
 | Linux arm64 (glibc 2.28 or later) | `natives-linux-arm64` |
+| Linux arm32 (ARMv7 hard-float, glibc 2.31 or later) | `natives-linux-arm32` |
 | macOS 11 or later (x64 and arm64) | `natives-macos` |
 | Windows x64 | `natives-windows` |
+| Windows x86 | `natives-windows-x86` |
+| Windows arm64 | `natives-windows-arm64` |
 | Android (API 26 or later) | `android`, type `aar` (holds the Java classes too) |
+
+The Windows x64 and x86 libraries link to `msvcrt.dll`, present on every Windows. Windows arm64 has no toolchain
+for `msvcrt.dll`: its library is built with the `CLANGARM64` environment of MSYS2 and links to the Universal C
+Runtime (UCRT), part of every Windows on ARM64. zlib is linked statically into every Windows library; elsewhere the
+library needs only the C runtime and zlib.
 
 ```xml
 <dependency>
@@ -78,7 +87,7 @@ The C API is the same (`sc68_decoder_open`, `_play`, `_read`, `_close`, ...) for
 
 ## Build
 
-Needs CMake 3.16, a C99 compiler, zlib and a JDK (for `jni.h`); Maven 3.9 and JDK 17 or later for the Java part.
+Needs CMake 3.16, a C99 compiler, zlib and a JDK (for `jni.h`); Maven 3.9 and JDK 21 or later for the Java part.
 
 ```sh
 scripts/build-native.sh natives/linux-x64                      # build/libsc68.so, runs the C test
@@ -91,7 +100,8 @@ mvn -B verify                                                   # Java tests on 
   -DANDROID_PLATFORM=android-26`.
 - On macOS use `mvn -B verify -Pmacos`, on Windows `-Pwindows`, or give `-Dsc68.library=<path>`.
 - `mvn -B package -Pnatives -Dnatives.dir=<folder>` packages the natives JARs, the AAR and the native sources
-  from `<folder>/linux-x64/`, `linux-arm64/`, `macos/`, `windows-x64/` and `android/<abi>/`, as CI lays them out.
+  from `<folder>/linux-x64/`, `linux-x86/`, `linux-arm64/`, `linux-arm32/`, `macos/`, `windows-x64/`,
+  `windows-x86/`, `windows-arm64/` and `android/<abi>/`, as CI lays them out.
 
 ## Update sc68
 
@@ -116,10 +126,20 @@ SonarCloud project must not use "Automatic Analysis", which does not read C and 
 
 ## Release
 
-CI builds every platform on each push and pull request. A push to `main` publishes a snapshot, a tag `vX.Y.Z`
-publishes that release, both to Maven Central and signed. The secrets, shared by the b3dgs organization, are
-`MAVEN_USERNAME` and `MAVEN_PASSWORD` (a Central Portal token), `GPG_B64` (the signing key) and `GPG_PASSPHRASE`.
-Without them CI only builds.
+CI builds every platform on each push and pull request, and runs the C test on each desktop platform:
+
+| Job | Platforms | How |
+|---|---|---|
+| `linux` | `linux-x64`, `linux-x86`, `linux-arm64`, `linux-arm32` | in the manylinux containers `manylinux_2_28_x86_64`, `_i686`, `_aarch64` and `manylinux_2_31_armv7l` (under QEMU on an x64 runner) |
+| `macos` | `macos` | universal library, macOS 11 or later |
+| `windows` | `windows-x64`, `windows-x86`, `windows-arm64` | MSYS2 `MINGW64`, `MINGW32` and `CLANGARM64` (on the `windows-11-arm` runner); the Java tests also run on a JDK 21 of the same architecture |
+| `android` | `arm64-v8a`, `armeabi-v7a`, `x86_64` | NDK, API 26 |
+| `package` | all | Java tests on the Linux x64 library, natives JARs, AAR, publishing |
+
+A push to `main` publishes a snapshot, a tag `vX.Y.Z` publishes that release, both to Maven Central and signed, with
+the natives of every platform above. The secrets, shared by the b3dgs organization, are `MAVEN_USERNAME` and
+`MAVEN_PASSWORD` (a Central Portal token), `GPG_B64` (the signing key) and `GPG_PASSPHRASE`. Without them CI only
+builds.
 
 ## License
 

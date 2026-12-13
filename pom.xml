@@ -38,8 +38,7 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <maven.compiler.release>11</maven.compiler.release>
-        <maven.compiler.testRelease>17</maven.compiler.testRelease>
+        <maven.compiler.release>21</maven.compiler.release>
         <junit.version>6.1.3</junit.version>
         <!-- Library loaded by the tests: the one of the CMake build (README.md, "Build"). -->
         <sc68.library>${project.basedir}/build/libsc68.so</sc68.library>
@@ -250,14 +249,26 @@
                                         <jar destfile="${out}/${base}-natives-linux.jar">
                                             <zipfileset dir="${natives.dir}/linux-x64" prefix="${res}/linux-x64"/>
                                         </jar>
+                                        <jar destfile="${out}/${base}-natives-linux-x86.jar">
+                                            <zipfileset dir="${natives.dir}/linux-x86" prefix="${res}/linux-x86"/>
+                                        </jar>
                                         <jar destfile="${out}/${base}-natives-linux-arm64.jar">
                                             <zipfileset dir="${natives.dir}/linux-arm64" prefix="${res}/linux-arm64"/>
+                                        </jar>
+                                        <jar destfile="${out}/${base}-natives-linux-arm32.jar">
+                                            <zipfileset dir="${natives.dir}/linux-arm32" prefix="${res}/linux-arm32"/>
                                         </jar>
                                         <jar destfile="${out}/${base}-natives-macos.jar">
                                             <zipfileset dir="${natives.dir}/macos" prefix="${res}/macos"/>
                                         </jar>
                                         <jar destfile="${out}/${base}-natives-windows.jar">
                                             <zipfileset dir="${natives.dir}/windows-x64" prefix="${res}/windows-x64"/>
+                                        </jar>
+                                        <jar destfile="${out}/${base}-natives-windows-x86.jar">
+                                            <zipfileset dir="${natives.dir}/windows-x86" prefix="${res}/windows-x86"/>
+                                        </jar>
+                                        <jar destfile="${out}/${base}-natives-windows-arm64.jar">
+                                            <zipfileset dir="${natives.dir}/windows-arm64" prefix="${res}/windows-arm64"/>
                                         </jar>
                                         <zip destfile="${out}/${base}-android.aar">
                                             <zipfileset file="${out}/${base}.jar" fullpath="classes.jar"/>
@@ -298,8 +309,18 @@
                                             <type>jar</type>
                                         </artifact>
                                         <artifact>
+                                            <file>${project.build.directory}/${project.build.finalName}-natives-linux-x86.jar</file>
+                                            <classifier>natives-linux-x86</classifier>
+                                            <type>jar</type>
+                                        </artifact>
+                                        <artifact>
                                             <file>${project.build.directory}/${project.build.finalName}-natives-linux-arm64.jar</file>
                                             <classifier>natives-linux-arm64</classifier>
+                                            <type>jar</type>
+                                        </artifact>
+                                        <artifact>
+                                            <file>${project.build.directory}/${project.build.finalName}-natives-linux-arm32.jar</file>
+                                            <classifier>natives-linux-arm32</classifier>
                                             <type>jar</type>
                                         </artifact>
                                         <artifact>
@@ -310,6 +331,16 @@
                                         <artifact>
                                             <file>${project.build.directory}/${project.build.finalName}-natives-windows.jar</file>
                                             <classifier>natives-windows</classifier>
+                                            <type>jar</type>
+                                        </artifact>
+                                        <artifact>
+                                            <file>${project.build.directory}/${project.build.finalName}-natives-windows-x86.jar</file>
+                                            <classifier>natives-windows-x86</classifier>
+                                            <type>jar</type>
+                                        </artifact>
+                                        <artifact>
+                                            <file>${project.build.directory}/${project.build.finalName}-natives-windows-arm64.jar</file>
+                                            <classifier>natives-windows-arm64</classifier>
                                             <type>jar</type>
                                         </artifact>
                                         <artifact>
