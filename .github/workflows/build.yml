@@ -68,9 +68,11 @@ jobs:
           java-version: '21'
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: UCRT64
+          msystem: MINGW64
+          # MINGW64 links to msvcrt.dll, present on every Windows; UCRT64 would need Windows 10 or later.
+          suppress-deprecation-warnings: msystem-mingw64
           update: true
-          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-zlib
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-zlib
       - name: Build and test (static, no MinGW runtime DLL)
         run: scripts/build-native.sh natives/windows-x64 -G Ninja -DSC68_STATIC_ZLIB=ON "-DJAVA_HOME=$(cygpath -m "$JAVA_HOME")"
       - name: Dependencies
