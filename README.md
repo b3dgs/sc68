@@ -25,7 +25,7 @@ Maven coordinates: `com.b3dgs:sc68` (Java 11 or later), plus the native library 
 | Linux x64 (glibc 2.28 or later) | `natives-linux` |
 | Linux arm64 (glibc 2.28 or later) | `natives-linux-arm64` |
 | macOS 11 or later (x64 and arm64) | `natives-macos` |
-| Windows x64 | `natives-windows` |
+| Windows 10 or later, x64 (Universal C Runtime) | `natives-windows` |
 | Android (API 26 or later) | `android`, type `aar` (holds the Java classes too) |
 
 ```xml
