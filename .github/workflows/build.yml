@@ -28,10 +28,10 @@ jobs:
             image: quay.io/pypa/manylinux_2_28_aarch64
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build and test (glibc 2.28)
         run: docker run --rm -v "$PWD:/w" -w /w ${{ matrix.image }} scripts/build-linux-container.sh natives/${{ matrix.platform }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: natives-${{ matrix.platform }}
           path: natives/${{ matrix.platform }}
@@ -40,8 +40,8 @@ jobs:
   macos:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -49,7 +49,7 @@ jobs:
         run: scripts/build-native.sh natives/macos "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
       - name: Strip
         run: strip -x natives/macos/libsc68.dylib && lipo -info natives/macos/libsc68.dylib
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: natives-macos
           path: natives/macos
@@ -61,8 +61,8 @@ jobs:
       run:
         shell: msys2 {0}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -75,7 +75,7 @@ jobs:
         run: scripts/build-native.sh natives/windows-x64 -G Ninja -DSC68_STATIC_ZLIB=ON "-DJAVA_HOME=$(cygpath -m "$JAVA_HOME")"
       - name: Dependencies
         run: objdump -p natives/windows-x64/sc68.dll | grep "DLL Name"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: natives-windows-x64
           path: natives/windows-x64
@@ -87,7 +87,7 @@ jobs:
       matrix:
         abi: [ arm64-v8a, armeabi-v7a, x86_64 ]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build (API 26)
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
@@ -96,7 +96,7 @@ jobs:
           cmake --build build --parallel
           mkdir -p natives/android/${{ matrix.abi }}
           cp build/libsc68.so natives/android/${{ matrix.abi }}/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: natives-android-${{ matrix.abi }}
           path: natives/android
@@ -110,8 +110,8 @@ jobs:
       MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
       MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
@@ -121,11 +121,11 @@ jobs:
           server-password: MAVEN_PASSWORD
       - name: Import the signing key
         if: github.event_name == 'push' && env.MAVEN_USERNAME != ''
-        uses: crazy-max/ghaction-import-gpg@2dc316deee8e90f13e1a351ab510b4d5bc0c82cd
+        uses: crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb
         with:
           gpg_private_key: ${{ secrets.GPG_B64 }}
           passphrase: ${{ env.MAVEN_GPG_PASSPHRASE }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: natives-*
           path: natives-download
@@ -144,7 +144,7 @@ jobs:
         run: mvn -B -q versions:set -DnewVersion="${GITHUB_REF_NAME#v}" -DgenerateBackupPoms=false
       - name: Build and test (Java tests on the Linux library)
         run: mvn -B verify -Pnatives -Dsc68.library="$PWD/natives/linux-x64/libsc68.so"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: maven-artifacts
           path: |
