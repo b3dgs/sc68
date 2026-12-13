@@ -69,6 +69,8 @@ jobs:
       - uses: msys2/setup-msys2@v2
         with:
           msystem: MINGW64
+          # MINGW64 links to msvcrt.dll, present on every Windows; UCRT64 would need Windows 10 or later.
+          suppress-deprecation-warnings: msystem-mingw64
           update: true
           install: mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-zlib
       - name: Build and test (static, no MinGW runtime DLL)
@@ -117,8 +119,8 @@ jobs:
           java-version: '25'
           cache: maven
           server-id: sonatype-central
-          server-username: MAVEN_USERNAME
-          server-password: MAVEN_PASSWORD
+          server-username-env-var: MAVEN_USERNAME
+          server-password-env-var: MAVEN_PASSWORD
       - name: Import the signing key
         if: github.event_name == 'push' && env.MAVEN_USERNAME != ''
         uses: crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb
