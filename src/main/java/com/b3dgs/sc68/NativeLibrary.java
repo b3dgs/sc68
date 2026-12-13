@@ -46,6 +46,10 @@ final class NativeLibrary
     private static final Logger LOGGER = Logger.getLogger(NativeLibrary.class.getName());
     private static final String LINUX = "linux";
     private static final String WINDOWS = "windows";
+    private static final String X64 = "x64";
+    private static final String X86 = "x86";
+    private static final String ARM64 = "arm64";
+    private static final String ARM32 = "arm32";
     private static final int BUFFER_SIZE = 65536;
     private static final Object LOCK = new Object();
     private static boolean loaded;
@@ -85,8 +89,9 @@ final class NativeLibrary
      *
      * @param os The value of {@code os.name}.
      * @param arch The value of {@code os.arch}.
-     * @return The folder name ({@code linux-x64}, {@code linux-arm64}, {@code macos}, {@code windows-x64},
-     *         {@code windows-arm64}), or <code>null</code> for a system without natives.
+     * @return The folder name ({@code linux-x64}, {@code linux-x86}, {@code linux-arm64}, {@code linux-arm32},
+     *         {@code macos}, {@code windows-x64}, {@code windows-x86}, {@code windows-arm64}), or <code>null</code>
+     *         for a system without natives.
      */
     static String platform(String os, String arch)
     {
@@ -99,7 +104,7 @@ final class NativeLibrary
         }
         else if (system.startsWith("mac") || system.startsWith("darwin"))
         {
-            folder = "macos";
+            folder = X64.equals(cpu) || ARM64.equals(cpu) ? "macos" : null;
         }
         else if (system.startsWith(LINUX))
         {
@@ -107,7 +112,7 @@ final class NativeLibrary
         }
         else if (system.startsWith(WINDOWS))
         {
-            folder = WINDOWS + "-" + cpu;
+            folder = ARM32.equals(cpu) ? null : WINDOWS + "-" + cpu;
         }
         else
         {
@@ -116,22 +121,23 @@ final class NativeLibrary
         return folder;
     }
 
+    /**
+     * Gives the architecture name of the natives folders.
+     *
+     * @param cpu The value of {@code os.arch}, in lower case.
+     * @return The architecture ({@code x64}, {@code x86}, {@code arm64}, {@code arm32}), or <code>null</code> for an
+     *         architecture without natives.
+     */
     private static String architecture(String cpu)
     {
-        final String architecture;
-        if ("amd64".equals(cpu) || "x86_64".equals(cpu))
+        return switch (cpu)
         {
-            architecture = "x64";
-        }
-        else if ("aarch64".equals(cpu) || "arm64".equals(cpu))
-        {
-            architecture = "arm64";
-        }
-        else
-        {
-            architecture = null;
-        }
-        return architecture;
+            case "amd64", "x86_64" -> X64;
+            case X86, "i386", "i486", "i586", "i686" -> X86;
+            case "aarch64", ARM64 -> ARM64;
+            case "arm", ARM32, "armv7l", "armhf" -> ARM32;
+            default -> null;
+        };
     }
 
     private static boolean isAndroid()
