@@ -94,6 +94,9 @@ may be left out). A MinGW cross build (`-DSC68_JNI=OFF -DSC68_STATIC_ZLIB=ON` wi
   merge without it and say so in a comment on the pull request; `package`, which needs `macos`, is then missing too.
   A `macos` job that ran and failed (compilation, test) is a failure to fix. The `Build` run of `main` builds macOS
   again and publishes the snapshot: re-run its `macos` job when it could not run either.
+- Windows ARM64: the same rule holds for the `windows` job of `windows-arm64` when GitHub has no `windows-11-arm`
+  runner (owner decision of 2026-12-13): not started 30 minutes after the other jobs ended, or ended without running
+  a build step. A job that ran and failed is a failure to fix; re-run it on `main` when it could not run there either.
 
 ## 7. End of task
 
