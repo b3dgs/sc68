@@ -57,8 +57,11 @@ library needs only the C runtime and zlib.
 implementation 'com.b3dgs:sc68:3.0.0:android@aar'
 ```
 
-On desktop the library is extracted from the natives JAR once, to `${java.io.tmpdir}/b3dgs-sc68-<version>-<platform>/`.
-The system property `com.b3dgs.sc68.library` gives the path of a library to load instead. On Android the AAR puts
+On desktop the library comes from the natives JAR. On Linux and macOS it is written to a new folder of
+`${java.io.tmpdir}` that only the user can read, loaded, then deleted: that folder may be shared between users, and a
+folder of a known name could be prepared by another one. On Windows, where the temporary folder is the one of the user
+and a loaded library cannot be deleted, it is written once to `${java.io.tmpdir}/b3dgs-sc68-<version>-<platform>/` and
+kept. The system property `com.b3dgs.sc68.library` gives the path of a library to load instead. On Android the AAR puts
 it in the APK and `System.loadLibrary` loads it.
 
 ```java

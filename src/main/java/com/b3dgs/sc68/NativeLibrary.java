@@ -24,10 +24,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Properties;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -50,6 +54,8 @@ final class NativeLibrary
     private static final String X86 = "x86";
     private static final String ARM64 = "arm64";
     private static final String ARM32 = "arm32";
+    /** Permissions of the folder the library is written to on Linux and macOS. */
+    private static final String OWNER_ONLY = "rwx------";
     private static final int BUFFER_SIZE = 65536;
     private static final Object LOCK = new Object();
     private static boolean loaded;
@@ -163,11 +169,28 @@ final class NativeLibrary
                                                + "of " + platform + " (classifier natives-" + classifier(platform)
                                                + ")");
             }
-            final File folder = new File(System.getProperty("java.io.tmpdir"),
-                                         "b3dgs-sc68-" + version() + "-" + platform);
-            final File target = new File(folder, file);
-            extract(input, folder, target);
-            System.load(target.getAbsolutePath());
+            if (platform.startsWith(WINDOWS))
+            {
+                // The temporary folder of Windows is the one of the user, and a loaded library cannot be deleted
+                // there: the library is written once per version, and kept.
+                final File folder = new File(System.getProperty("java.io.tmpdir"),
+                                             "b3dgs-sc68-" + version() + "-" + platform);
+                final File target = new File(folder, file);
+                extract(input, folder, target);
+                System.load(target.getAbsolutePath());
+            }
+            else
+            {
+                final File target = extractPrivate(input, file);
+                try
+                {
+                    System.load(target.getAbsolutePath());
+                }
+                finally
+                {
+                    deletePrivate(target);
+                }
+            }
         }
         catch (final IOException exception)
         {
@@ -194,6 +217,52 @@ final class NativeLibrary
             return WINDOWS;
         }
         return platform;
+    }
+
+    /**
+     * Writes the library to a new folder that only this user can read and write, for Linux and macOS, whose
+     * temporary folder may be shared between users: a folder of a known name could be created first by another
+     * user, who would then replace the library between its writing and its loading.
+     *
+     * @param input The library.
+     * @param file The file name of the library.
+     * @return The library file, alone in its folder: to delete with {@link #deletePrivate(File)}.
+     * @throws IOException If the folder or the file cannot be written.
+     */
+    static File extractPrivate(InputStream input, String file) throws IOException
+    {
+        final Set<PosixFilePermission> ownerOnly = PosixFilePermissions.fromString(OWNER_ONLY);
+        final Path folder = Files.createTempDirectory("b3dgs-" + NAME + "-",
+                                                      PosixFilePermissions.asFileAttribute(ownerOnly));
+        final File target = folder.resolve(file).toFile();
+        try
+        {
+            Files.copy(input, target.toPath());
+        }
+        catch (final IOException exception)
+        {
+            deletePrivate(target);
+            throw exception;
+        }
+        return target;
+    }
+
+    /**
+     * Deletes a library written by {@link #extractPrivate(InputStream, String)} and its folder. A library of Linux
+     * or macOS stays loaded without its file; what cannot be deleted now is deleted when the JVM ends.
+     *
+     * @param target The library file.
+     */
+    static void deletePrivate(File target)
+    {
+        final File folder = target.getParentFile();
+        final boolean deleted = !target.exists() || target.delete();
+        if (!deleted || folder.exists() && !folder.delete())
+        {
+            // Deleted in the reverse order: the file, then its folder.
+            folder.deleteOnExit();
+            target.deleteOnExit();
+        }
     }
 
     /**
