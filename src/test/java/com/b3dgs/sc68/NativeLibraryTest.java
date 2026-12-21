@@ -18,14 +18,22 @@ package com.b3dgs.sc68;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -119,5 +127,37 @@ final class NativeLibraryTest
         NativeLibrary.extract(new ByteArrayInputStream(new byte[] {4, 5, 6}), target.getParentFile(), target);
         assertArrayEquals(new byte[] {4, 5, 6}, Files.readAllBytes(target.toPath()));
         assertEquals(1, target.getParentFile().list().length);
+    }
+
+    /**
+     * Test the extraction of Linux and macOS: a new folder for its owner only, the library alone in it, and both
+     * deleted once the library is loaded.
+     *
+     * @throws IOException If failure.
+     */
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void testExtractPrivate() throws IOException
+    {
+        final byte[] library = {1, 2, 3};
+        final Path target = NativeLibrary.extractPrivate(new ByteArrayInputStream(library), "libsc68.so");
+        final Path other = NativeLibrary.extractPrivate(new ByteArrayInputStream(library), "libsc68.so");
+        final Path folder = target.getParent();
+        final byte[] written = Files.readAllBytes(target);
+        final String[] files = folder.toFile().list();
+        final Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(folder);
+        NativeLibrary.deletePrivate(target);
+        NativeLibrary.deletePrivate(other);
+
+        assertEquals("libsc68.so", target.getFileName().toString());
+        assertArrayEquals(library, written);
+        assertArrayEquals(new String[] {"libsc68.so"}, files);
+        assertEquals(PosixFilePermissions.fromString("rwx------"), permissions);
+        assertNotEquals(folder, other.getParent());
+        assertFalse(Files.exists(target));
+        assertFalse(Files.exists(folder));
+        assertFalse(Files.exists(other.getParent()));
+        // Nothing left to delete: no failure.
+        NativeLibrary.deletePrivate(target);
     }
 }

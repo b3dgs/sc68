@@ -55,8 +55,9 @@ public final class Sc68 implements AutoCloseable
      * <p>
      * Where the library comes from, in this order: the file named by the system property
      * {@value NativeLibrary#PROPERTY_PATH}; on Android, the library {@code sc68} of the application (from the AAR);
-     * else the natives JAR of the running system on the class path, extracted once into a folder of the temporary
-     * directory named after the version.
+     * else the natives JAR of the running system on the class path, written to the temporary directory: to a new folder
+     * of the user alone on Linux and macOS, deleted once the library is loaded, and once to a folder named after the
+     * version on Windows.
      * </p>
      *
      * @throws UnsatisfiedLinkError if no library matches the running system.
