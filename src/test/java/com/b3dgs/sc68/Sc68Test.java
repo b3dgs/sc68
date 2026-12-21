@@ -20,7 +20,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
@@ -41,16 +40,9 @@ final class Sc68Test
 
     private static byte[] tone() throws IOException
     {
-        try (InputStream input = Sc68Test.class.getResourceAsStream("tone.sc68");
-             ByteArrayOutputStream output = new ByteArrayOutputStream())
+        try (InputStream input = Sc68Test.class.getResourceAsStream("tone.sc68"))
         {
-            final byte[] buffer = new byte[4096];
-            int read;
-            while ((read = input.read(buffer)) >= 0)
-            {
-                output.write(buffer, 0, read);
-            }
-            return output.toByteArray();
+            return input.readAllBytes();
         }
     }
 
