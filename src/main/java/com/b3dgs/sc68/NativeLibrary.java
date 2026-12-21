@@ -181,10 +181,10 @@ final class NativeLibrary
             }
             else
             {
-                final File target = extractPrivate(input, file);
+                final Path target = extractPrivate(input, file);
                 try
                 {
-                    System.load(target.getAbsolutePath());
+                    System.load(target.toString());
                 }
                 finally
                 {
@@ -226,18 +226,18 @@ final class NativeLibrary
      *
      * @param input The library.
      * @param file The file name of the library.
-     * @return The library file, alone in its folder: to delete with {@link #deletePrivate(File)}.
+     * @return The library file, alone in its folder: to delete with {@link #deletePrivate(Path)}.
      * @throws IOException If the folder or the file cannot be written.
      */
-    static File extractPrivate(InputStream input, String file) throws IOException
+    static Path extractPrivate(InputStream input, String file) throws IOException
     {
         final Set<PosixFilePermission> ownerOnly = PosixFilePermissions.fromString(OWNER_ONLY);
         final Path folder = Files.createTempDirectory("b3dgs-" + NAME + "-",
                                                       PosixFilePermissions.asFileAttribute(ownerOnly));
-        final File target = folder.resolve(file).toFile();
+        final Path target = folder.resolve(file).toAbsolutePath();
         try
         {
-            Files.copy(input, target.toPath());
+            Files.copy(input, target);
         }
         catch (final IOException exception)
         {
@@ -248,20 +248,26 @@ final class NativeLibrary
     }
 
     /**
-     * Deletes a library written by {@link #extractPrivate(InputStream, String)} and its folder. A library of Linux
-     * or macOS stays loaded without its file; what cannot be deleted now is deleted when the JVM ends.
+     * Deletes a library written by {@link #extractPrivate(InputStream, String)} and its folder: a library of Linux
+     * or macOS stays loaded without its file. A file that cannot be deleted stays in its folder, out of reach of
+     * the other users.
      *
      * @param target The library file.
      */
-    static void deletePrivate(File target)
+    static void deletePrivate(Path target)
     {
-        final File folder = target.getParentFile();
-        final boolean deleted = !target.exists() || target.delete();
-        if (!deleted || folder.exists() && !folder.delete())
+        try
         {
-            // Deleted in the reverse order: the file, then its folder.
-            folder.deleteOnExit();
-            target.deleteOnExit();
+            Files.deleteIfExists(target);
+            final Path folder = target.getParent();
+            if (folder != null)
+            {
+                Files.deleteIfExists(folder);
+            }
+        }
+        catch (final IOException exception)
+        {
+            LOGGER.log(Level.FINE, "Unable to delete the extracted library", exception);
         }
     }
 
