@@ -57,7 +57,7 @@ static pthread_mutex_t init_lock = PTHREAD_MUTEX_INITIALIZER;
  * Messages of sc68 are dropped: a failure is reported through sc68_decoder_error. sc68 calls its handler as a
  * msg68_t (file68_msg.h), so this function has that signature, whatever the loose type of sc68_init_t names.
  */
-static void quiet(int category, void * cookie, const char * format, va_list arguments)
+static void quiet(int category, void * cookie, const char * format, va_list arguments) // NOSONAR: as msg68_t
 {
     (void) category;
     (void) cookie;
@@ -104,11 +104,14 @@ static int ensure_init(void)
     return init_result;
 }
 
-/* Writes a formatted message to a buffer of the caller, which may have none (NULL or no size). */
+/*
+ * Writes a formatted message to a buffer of the caller, which may have none (NULL or no size). GCC and Clang,
+ * the compilers of every platform built, check the arguments against the format.
+ */
 #if defined(__GNUC__)
 __attribute__((format(printf, 3, 4)))
 #endif
-static void set_error(char * target, int size, const char * format, ...)
+static void set_error(char * target, int size, const char * format, ...) // NOSONAR: arguments checked, see above
 {
     va_list arguments;
 
