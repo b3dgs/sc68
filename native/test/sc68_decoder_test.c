@@ -119,6 +119,7 @@ int main(int argc, char ** argv)
     int crossings;
     long energy;
     int frames;
+    int16_t frame[SC68_DECODER_CHANNELS];
     sc68_decoder_t * decoder;
 
     if (argc != 2)
@@ -157,7 +158,7 @@ int main(int argc, char ** argv)
     CHECK(frames >= RATE * 2 - RATE / 50 && frames <= RATE * 2 + RATE / 50, "track 1 frames %d", frames);
     CHECK(crossings >= 2 * 2 * 240 && crossings <= 2 * 2 * 280, "track 1 sign changes %d", crossings);
     CHECK(energy > 0, "track 1 silent");
-    CHECK(sc68_decoder_read(decoder, (int16_t *) error, 1) == 0, "read after the end");
+    CHECK(sc68_decoder_read(decoder, frame, 1) == 0, "read after the end");
 
     /* Track 2: 1 s. */
     CHECK(sc68_decoder_play(decoder, 2, SC68_DECODER_LOOP_DEFAULT) == 0, "play 2: %s", sc68_decoder_error(decoder));

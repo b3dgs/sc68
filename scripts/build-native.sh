@@ -21,7 +21,8 @@ BUILD="${ROOT}/build"
 
 cmake -S "${ROOT}" -B "${BUILD}" -DCMAKE_BUILD_TYPE=Release "$@"
 cmake --build "${BUILD}" --parallel
-ctest --test-dir "${BUILD}" --output-on-failure
+# ctest --test-dir needs CMake 3.20: the test runs from the build folder, for CMake 3.16.
+(cd "${BUILD}" && ctest --output-on-failure)
 
 mkdir -p "${OUT}"
 for f in libsc68.so libsc68.dylib sc68.dll; do
