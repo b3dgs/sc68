@@ -1,5 +1,6 @@
 # Builds and tests the native library on every platform, packages the JARs and the Android AAR, and
-# publishes them to Maven Central: a snapshot on every push to main, a release on a tag vX.Y.Z.
+# publishes them to Maven Central: a snapshot on every push to main, a release on a tag vX.Y.Z. A merge by
+# merge-agent-pr.yml starts no push workflow: it starts this one by hand on main, which publishes too.
 # README.md, "Release", lists the secrets the publishing steps need.
 
 name: Build
@@ -186,7 +187,7 @@ jobs:
           server-username-env-var: MAVEN_USERNAME
           server-password-env-var: MAVEN_PASSWORD
       - name: Import the signing key
-        if: github.event_name == 'push' && env.MAVEN_USERNAME != ''
+        if: github.event_name != 'pull_request' && env.MAVEN_USERNAME != ''
         uses: crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb
         with:
           gpg_private_key: ${{ secrets.GPG_B64 }}
@@ -217,9 +218,9 @@ jobs:
             target/*.jar
             target/*.aar
             target/*.zip
-      # One command for both: a push to main publishes the snapshot, a tag v<version> the release of that version.
+      # One command for both: a build of main publishes the snapshot, a tag v<version> the release of that version.
       - name: Publish (snapshot from main, release from a tag)
         if: >-
           env.MAVEN_USERNAME != '' &&
-          ((github.event_name == 'push' && github.ref == 'refs/heads/main') || startsWith(github.ref, 'refs/tags/v'))
+          (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         run: mvn -B deploy -Pnatives,release -Dsc68.library="$PWD/natives/linux-x64/libsc68.so"
