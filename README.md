@@ -1,7 +1,14 @@
 # sc68
 
-[![Build](https://github.com/b3dgs/sc68/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/b3dgs/sc68/actions/workflows/build.yml)
-[![License: GPL v3](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+[![Build](https://img.shields.io/github/actions/workflow/status/b3dgs/sc68/build.yml?branch=main&label=build&logo=github)](https://github.com/b3dgs/sc68/actions/workflows/build.yml?query=branch%3Amain)
+[![Version](https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fb3dgs%2Fsc68%2Fmain%2Fpom.xml&query=%2F*%5Blocal-name%28%29%3D%27project%27%5D%2F*%5Blocal-name%28%29%3D%27version%27%5D&label=version&color=yellow)](https://github.com/b3dgs/sc68/releases)
+[![Java](https://img.shields.io/badge/Java-21%2B-orange?logo=openjdk&logoColor=white)](#use)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android-blue)](#use)
+[![License](https://img.shields.io/github/license/b3dgs/sc68)](LICENSE)
+
+[![Quality gate](https://img.shields.io/sonar/quality_gate/b3dgs_sc68?server=https%3A%2F%2Fsonarcloud.io&logo=sonarqubecloud)](https://sonarcloud.io/summary/overall?id=b3dgs_sc68)
+[![Coverage](https://img.shields.io/sonar/coverage/b3dgs_sc68?server=https%3A%2F%2Fsonarcloud.io&logo=sonarqubecloud)](https://sonarcloud.io/component_measures?id=b3dgs_sc68&metric=coverage)
+[![Tests](https://img.shields.io/sonar/tests/b3dgs_sc68?server=https%3A%2F%2Fsonarcloud.io&logo=sonarqubecloud)](https://sonarcloud.io/component_measures?id=b3dgs_sc68&metric=tests)
 
 A small decoder of [sc68](https://sourceforge.net/projects/sc68/) music (Atari ST and Amiga music replayed by
 a 68000 emulator) to 16-bit stereo PCM, for Java on desktop and Android. It holds:
